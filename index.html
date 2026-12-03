@@ -169,6 +169,43 @@ th { background: var(--mint); }
   .answer-inputs.multi { grid-template-columns: 1fr; }
 }
 
+.review-summary {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #f6f9f8; border: 1px solid var(--line); border-radius: 10px;
+}
+.review-summary .hero-stat { min-width: 0; padding: 12px 15px; border-color: var(--line); }
+.review-summary .hero-stat:first-child { border-left: 0; }
+.review-summary .hero-stat strong { color: var(--teal-dark); }
+.review-summary .hero-stat span { color: var(--muted); }
+.review-filters {
+  display: flex; flex-direction: column; gap: 5px;
+  margin-top: 13px;
+}
+.filter-button, .grade-button {
+  min-height: 36px; padding: 6px 10px; text-align: left;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+  color: var(--muted); font-size: 14px; font-weight: 650;
+}
+.filter-button:hover, .grade-button:hover { background: #f6f9f8; border-color: #82ae9e; }
+.filter-button[aria-pressed="true"], .grade-button[aria-pressed="true"] {
+  background: var(--mint); border-color: #78b6a1; color: var(--teal-dark);
+}
+.grade-button[data-grade="unsure"][aria-pressed="true"] { background: #fff3db; border-color: #dbb871; color: #70480d; }
+.grade-button[data-grade="wrong"][aria-pressed="true"] { background: #fbeeea; border-color: #d09986; color: #843e2d; }
+.grade-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line);
+}
+.grade-label { color: var(--muted); font-size: 14px; font-weight: 700; margin-right: 4px; }
+.filter-empty { padding: 23px; color: var(--muted); }
+.navigator:has(.review-filters) .number-grid { max-height: min(32vh, 270px); }
+@media (max-width: 640px) {
+  .review-filters { flex-direction: row; flex-wrap: wrap; }
+  .review-filters .filter-button { flex: 1 0 auto; text-align: center; }
+  .navigator:has(.review-filters) .number-grid { max-height: 160px; }
+  .grade-button { min-height: 42px; }
+  .draft-actions:has(.secondary[hidden]) { grid-template-columns: 1fr; }
+}
   </style>
 </head>
 <body>
@@ -200,9 +237,35 @@ function createPractice(bank, saved) {
     if (items.length) groups.set(key, { key, name, mode: "type", items });
   }
   const slots = question => Math.max(1, question.blanks || 0);
+  const reviewKey = "review:weak";
+  const review = { key: reviewKey, name: "错题和不熟题", mode: "review" };
+  const questionsById = new Map(bank.questions.map(question => [question.id, question]));
+  const grades = new Map();
+  const allowedGrades = new Set(["mastered", "unsure", "wrong"]);
   const rounds = {};
-  function round(number = 1, order = []) {
-    return { number, order, submitted: false, answers: {} };
+  function round(number = 1, order = [], itemIds) {
+    const result = { number, order, submitted: false, answers: {} };
+    if (itemIds) result.itemIds = itemIds;
+    return result;
+  }
+
+  function groupFor(key) {
+    if (key !== reviewKey) return groups.get(key);
+    const items = bank.questions.filter(({ id }) => {
+      const grade = grades.get(id);
+      return grade === "wrong" || grade === "unsure";
+    });
+    return { ...review, items };
+  }
+
+  function reviewCounts() {
+    let wrong = 0;
+    let unsure = 0;
+    for (const value of grades.values()) {
+      if (value === "wrong") wrong++;
+      if (value === "unsure") unsure++;
+    }
+    return { wrong, unsure, total: wrong + unsure };
   }
 
   const sameOrder = (items, other) => items.length === other.length
@@ -222,16 +285,27 @@ function createPractice(bank, saved) {
     return shuffled;
   }
   if (saved?.version === 1) {
-    for (const [key, group] of groups) {
+    for (const { id } of bank.questions) {
+      const value = saved.grades?.[id];
+      if (allowedGrades.has(value)) grades.set(id, value);
+    }
+    for (const key of [...groups.keys(), reviewKey]) {
       const old = saved.rounds?.[key];
       if (!old || !Number.isSafeInteger(old.number) || old.number < 1) continue;
-      const ids = new Set(group.items.map(question => question.id));
+      let itemIds;
+      if (key === reviewKey) {
+        if (!Array.isArray(old.itemIds)) continue;
+        itemIds = [...new Set(old.itemIds.filter(id => questionsById.has(id)))];
+        if (!itemIds.length) continue;
+      }
+      const items = itemIds ? itemIds.map(id => questionsById.get(id)) : groups.get(key).items;
+      const ids = new Set(items.map(question => question.id));
       const order = Array.isArray(old.order) && old.order.length === ids.size
         && new Set(old.order).size === ids.size && old.order.every(id => ids.has(id))
         ? [...old.order] : [];
-      const restored = round(old.number, order);
+      const restored = round(old.number, order, itemIds);
       restored.submitted = old.submitted === true;
-      for (const question of group.items) {
+      for (const question of items) {
         const values = old.answers?.[question.id];
         if (!Array.isArray(values)) continue;
         restored.answers[question.id] = Array.from({ length: slots(question) }, (_, n) =>
@@ -240,33 +314,41 @@ function createPractice(bank, saved) {
       rounds[key] = restored;
     }
   }
-  let active = Object.hasOwn(rounds, saved?.active) ? saved.active : null;
+  let active = typeof saved?.active === "string" && Object.hasOwn(rounds, saved.active) ? saved.active : null;
   let completed = saved?.version === 1 && Number.isSafeInteger(saved.completed) && saved.completed >= 0
     ? saved.completed : 0;
 
   function current() {
     if (!active) return null;
-    const group = groups.get(active);
     const savedRound = rounds[active];
-    if (!savedRound.order.length) return { group, round: savedRound };
-    const questions = new Map(group.items.map(question => [question.id, question]));
-    return { group: { ...group, items: savedRound.order.map(id => questions.get(id)) }, round: savedRound };
+    const base = active === reviewKey ? review : groups.get(active);
+    const items = savedRound.order.length ? savedRound.order.map(id => questionsById.get(id)) : activeItems();
+    return { group: { ...base, items }, round: savedRound };
   }
 
-  function mark(id) {
-    const question = groups.get(active)?.items.find(item => item.id === id);
-    const values = rounds[active]?.answers[id] || [];
+  function activeItems() {
+    if (active === reviewKey) return rounds[active].itemIds.map(id => questionsById.get(id));
+    return groups.get(active)?.items || [];
+  }
+
+  function questionStatus(question) {
+    const values = rounds[active].answers[question.id] || [];
     const filled = values.filter(value => value.trim()).length;
-    if (!question || !filled) return "unanswered";
+    if (!filled) return "unanswered";
     return filled === slots(question) ? "answered" : "partial";
   }
 
+  function mark(id) {
+    const question = activeItems().find(item => item.id === id);
+    return question ? questionStatus(question) : "unanswered";
+  }
+
   function progress() {
-    const items = groups.get(active)?.items || [];
+    const items = activeItems();
     let answered = 0;
     let complete = 0;
     for (const question of items) {
-      const status = mark(question.id);
+      const status = questionStatus(question);
       if (status !== "unanswered") answered++;
       if (status === "answered") complete++;
     }
@@ -274,16 +356,34 @@ function createPractice(bank, saved) {
   }
 
   return {
-    list: mode => [...groups.values()].filter(group => group.mode === mode),
-    group: key => groups.get(key),
+    list: mode => mode === "review" ? [groupFor(reviewKey)] : [...groups.values()].filter(group => group.mode === mode),
+    group: groupFor,
     savedRound: key => rounds[key],
     slots,
     current,
     mark,
     progress,
+    grade: id => grades.get(id) ?? null,
+    setGrade(id, value) {
+      if (!rounds[active]?.submitted || !allowedGrades.has(value) || !activeItems().some(item => item.id === id)) {
+        return false;
+      }
+      grades.set(id, value);
+      return true;
+    },
+    reviewCounts,
     open(key) {
-      if (!groups.has(key)) return false;
-      rounds[key] ??= round();
+      if (key === reviewKey) {
+        const previous = rounds[key];
+        if (!previous || previous.submitted) {
+          const itemIds = groupFor(key).items.map(item => item.id);
+          if (!itemIds.length) return false;
+          rounds[key] = round((previous?.number || 0) + 1, [], itemIds);
+        }
+      } else {
+        if (!groups.has(key)) return false;
+        rounds[key] ??= round();
+      }
       active = key;
       return true;
     },
@@ -291,7 +391,7 @@ function createPractice(bank, saved) {
       active = null;
     },
     write(id, index, value) {
-      const question = groups.get(active)?.items.find(item => item.id === id);
+      const question = activeItems().find(item => item.id === id);
       if (!question || rounds[active].submitted || !Number.isInteger(index) || index < 0 || index >= slots(question)) {
         return false;
       }
@@ -308,16 +408,15 @@ function createPractice(bank, saved) {
     repeat(shuffle = false) {
       if (!active || !rounds[active].submitted) return false;
       const last = rounds[active];
-      const order = shuffle ? shuffledOrder(groups.get(active).items, last.order) : [];
-      rounds[active] = round(last.number + 1, order);
+      const order = shuffle ? shuffledOrder(activeItems(), last.order) : [];
+      rounds[active] = round(last.number + 1, order, last.itemIds);
       return true;
     },
-    snapshot: () => ({ version: 1, active, completed, rounds }),
+    snapshot: () => ({ version: 1, active, completed, rounds, grades: Object.fromEntries(grades) }),
   };
 }
 
 if (typeof module !== "undefined" && module.exports) module.exports = { createPractice };
-
   </script>
   <script>
     "use strict";
@@ -328,6 +427,7 @@ const storageName = "computer-interfaces.practice.v1";
 const mount = document.getElementById("app");
 const roundTotal = document.getElementById("round-total");
 const topicNames = new Map(bank.topics.map(topic => [topic.id, topic.name]));
+const gradeLabels = { mastered: "掌握", unsure: "不熟", wrong: "做错" };
 let storageWorks = true;
 let saved;
 try {
@@ -404,7 +504,7 @@ function showHome() {
   const modes = element("div", "mode-picker");
   modes.setAttribute("role", "group");
   modes.setAttribute("aria-label", "练习方式");
-  for (const [id, text] of [["topic", "按专项练"], ["type", "按题型练"]]) {
+  for (const [id, text] of [["topic", "按专项练"], ["type", "按题型练"], ["review", "错题与不熟题"]]) {
     const control = button("", text, () => {
       mode = id;
       render();
@@ -413,8 +513,39 @@ function showHome() {
     control.setAttribute("aria-pressed", String(mode === id));
     modes.append(control);
   }
-  const choiceList = element("div", "choices");
   const selection = element("aside", "panel selection");
+  if (mode === "review") {
+    const group = practice.group("review:weak");
+    const counts = practice.reviewCounts();
+    const previous = practice.savedRound(group.key);
+    const draft = previous && !previous.submitted ? previous : null;
+    const summary = element("div", "review-summary");
+    summary.append(
+      heroStat(counts.wrong, "做错"),
+      heroStat(counts.unsure, "不熟"),
+      heroStat(counts.total, "待复习"),
+    );
+    picker.append(modes, element("p", "picker-intro", "交卷后标记为做错或不熟的题会进入这里。"), summary);
+    selection.append(
+      element("h2", "", "本组练习"),
+      element("p", "selection-title", group.name),
+      element("p", "selection-details",
+        draft ? `第 ${draft.number} 轮 · ${draft.itemIds.length} 题` : counts.total ? `共 ${counts.total} 题` : "暂无待复习题"),
+    );
+    if (draft || counts.total) {
+      selection.append(button("primary", draft ? "继续练习" : "开始练习", () => {
+        if (practice.open(group.key)) {
+          persist();
+          reframe();
+        }
+      }));
+    }
+    selection.append(storageWarning());
+    grid.append(picker, selection);
+    mount.append(hero, grid);
+    return;
+  }
+  const choiceList = element("div", "choices");
   function updateSelection() {
     const group = practice.group(chosen[mode]);
     const old = practice.savedRound(group.key);
@@ -487,18 +618,80 @@ function showRun({ group, round }) {
   const questions = element("section", "questions");
   questions.setAttribute("aria-label", round.submitted ? "作答与参考答案" : "本组题目");
   const buttons = new Map();
+  const cards = new Map();
+  const filters = element("div", "review-filters");
+  filters.setAttribute("role", "group");
+  filters.setAttribute("aria-label", "筛选参考答案");
+  const filterLabels = { all: "全部答案", unanswered: "只看未作答", pending: "只看待复习" };
+  const filterButtons = new Map();
+  const emptyResult = element("p", "panel filter-empty");
+  emptyResult.setAttribute("role", "status");
+  emptyResult.hidden = true;
+  let selectedFilter = "all";
+  let lastUnanswered = -1;
+
+  function focusQuestion(id) {
+    const card = cards.get(id);
+    card.scrollIntoView({ block: "start" });
+    card.focus({ preventScroll: true });
+  }
+
+  function updateFilters() {
+    const counts = { all: group.items.length, unanswered: 0, pending: 0 };
+    for (const { id } of group.items) {
+      const unanswered = practice.mark(id) === "unanswered";
+      const grade = practice.grade(id);
+      const pending = grade === "wrong" || grade === "unsure";
+      if (unanswered) counts.unanswered++;
+      if (pending) counts.pending++;
+      const hidden = (selectedFilter === "unanswered" && !unanswered)
+        || (selectedFilter === "pending" && !pending);
+      cards.get(id).hidden = hidden;
+      buttons.get(id).hidden = hidden;
+    }
+    for (const [id, control] of filterButtons) {
+      control.textContent = `${filterLabels[id]}（${counts[id]}）`;
+      control.setAttribute("aria-pressed", String(selectedFilter === id));
+    }
+    emptyResult.hidden = counts[selectedFilter] !== 0;
+    emptyResult.textContent = selectedFilter === "unanswered" ? "本组没有未作答题。" : "本组没有待复习题。";
+  }
+
+  const unansweredJump = round.submitted ? null : button("primary secondary", "", () => {
+    const next = group.items.findIndex(({ id }, index) => index > lastUnanswered && practice.mark(id) === "unanswered");
+    lastUnanswered = next >= 0 ? next : group.items.findIndex(({ id }) => practice.mark(id) === "unanswered");
+    if (lastUnanswered >= 0) focusQuestion(group.items[lastUnanswered].id);
+  });
+
+  if (round.submitted) {
+    for (const id of Object.keys(filterLabels)) {
+      const control = button("filter-button", filterLabels[id], () => {
+        selectedFilter = id;
+        updateFilters();
+      });
+      filterButtons.set(id, control);
+      filters.append(control);
+    }
+  }
+
   function markButton(id, index) {
     const outcome = practice.mark(id);
     const link = buttons.get(id);
     const description = { answered: "已作答", partial: "部分作答", unanswered: "未作答" }[outcome];
     link.className = "question-index " + outcome;
-    link.setAttribute("aria-label", `第 ${index + 1} 题，${description}`);
-    link.title = description;
+    const grade = round.submitted ? practice.grade(id) : null;
+    const status = grade ? `${description}，${gradeLabels[grade]}` : description;
+    link.setAttribute("aria-label", `第 ${index + 1} 题，${status}`);
+    link.title = status;
   }
   function updateProgress() {
     const result = practice.progress();
     progress.value = result.answered;
     stat.textContent = `已作答 ${result.answered} / ${result.total} 题`;
+    if (unansweredJump) {
+      unansweredJump.textContent = `跳到未作答（${result.blank} 题）`;
+      unansweredJump.hidden = result.blank === 0;
+    }
   }
   group.items.forEach((question, index) => {
     const id = question.id;
@@ -508,7 +701,8 @@ function showRun({ group, round }) {
     card.tabIndex = -1;
     card.setAttribute("aria-label", `第 ${display} 题`);
     const title = element("div", "question-head");
-    const descriptor = group.mode === "type" ? topicNames.get(question.topic) : question.type;
+    const topic = topicNames.get(question.topic);
+    const descriptor = group.mode === "type" ? topic : group.mode === "review" ? `${topic} · ${question.type}` : question.type;
     title.append(element("span", "number", display + "."), element("span", "question-meta", descriptor));
     const prompt = element("div", "prompt");
     prompt.innerHTML = question.promptHtml;
@@ -525,7 +719,31 @@ function showRun({ group, round }) {
       const solution = element("div", "solution");
       solution.innerHTML = question.solutionHtml;
       solution.querySelectorAll("[data-figure]").forEach(fillFigure);
-      card.append(own, solution);
+      const ratings = element("div", "grade-actions");
+      ratings.setAttribute("role", "group");
+      ratings.setAttribute("aria-label", "标记掌握程度");
+      ratings.append(element("span", "grade-label", "标记掌握程度"));
+      const controls = new Map();
+      for (const [grade, label] of Object.entries(gradeLabels)) {
+        const control = button("grade-button", label, () => {
+          if (!practice.setGrade(id, grade)) return;
+          persist();
+          for (const [key, item] of controls) item.setAttribute("aria-pressed", String(key === practice.grade(id)));
+          markButton(id, index);
+          updateFilters();
+          if (card.hidden) {
+            const visible = group.items.slice(index + 1).find(item => !cards.get(item.id).hidden)
+              || group.items.find(item => !cards.get(item.id).hidden);
+            const target = visible ? cards.get(visible.id) : filterButtons.get(selectedFilter);
+            target?.focus({ preventScroll: true });
+          }
+        });
+        control.dataset.grade = grade;
+        control.setAttribute("aria-pressed", String(grade === practice.grade(id)));
+        controls.set(grade, control);
+        ratings.append(control);
+      }
+      card.append(own, solution, ratings);
     } else {
       const fields = element("div", practice.slots(question) > 1 ? "answer-inputs multi" : "answer-inputs");
       for (let slot = 0; slot < practice.slots(question); slot++) {
@@ -548,13 +766,13 @@ function showRun({ group, round }) {
       }
       card.append(fields);
     }
+    cards.set(id, card);
     questions.append(card);
     const jump = element("a", "question-index", display);
     jump.href = "#" + card.id;
     jump.addEventListener("click", event => {
       event.preventDefault();
-      card.scrollIntoView({ block: "start" });
-      card.focus({ preventScroll: true });
+      focusQuestion(id);
     });
     buttons.set(id, jump);
     markButton(id, index);
@@ -576,17 +794,24 @@ function showRun({ group, round }) {
     );
     dock.append(actions, element("p", "dock-note", "重练同一组题，作答清空。"));
   } else {
-    dock.append(
+    const actions = element("div", "repeat-actions draft-actions");
+    actions.append(unansweredJump,
       button("primary", "提交本组", () => {
         if (practice.submit()) {
           persist();
           reframe();
         }
       }),
-      element("p", "dock-note", "空着的题会标为未作答。"),
     );
+    dock.append(actions, element("p", "dock-note", "空着的题会标为未作答。"));
   }
-  navigator.append(element("h2", "", "本轮进度"), stat, progress, details, dock, storageWarning());
+  navigator.append(element("h2", "", "本轮进度"), stat, progress);
+  if (round.submitted) {
+    navigator.append(filters);
+    questions.append(emptyResult);
+    updateFilters();
+  }
+  navigator.append(details, dock, storageWarning());
   grid.append(navigator, questions);
   mount.append(header, grid);
   updateProgress();
@@ -602,7 +827,6 @@ function render() {
 
 document.getElementById("home-link").addEventListener("click", backHome);
 render();
-
   </script>
 </body>
 </html>
