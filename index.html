@@ -105,6 +105,9 @@ progress::-moz-progress-bar { background: #287d6b; }
 .question-index.partial { background: #fff3db; border-color: #dbb871; color: #70480d; }
 .question-index:hover { outline: 1px solid var(--teal); }
 .dock { margin-top: 15px; }
+.repeat-actions { display: grid; gap: 8px; }
+.repeat-actions .secondary { color: var(--teal-dark); background: #fff; border-color: #82ae9e; }
+.repeat-actions .secondary:hover { background: var(--mint); border-color: var(--teal); }
 .dock-note { color: var(--muted); margin: 9px 0 0; font-size: 13px; line-height: 1.55; }
 .questions { grid-area: cards; min-width: 0; }
 .question { margin: 0 0 12px; padding: clamp(15px, 2.6vw, 23px); scroll-margin-top: 14px; }
@@ -160,6 +163,8 @@ th { background: var(--mint); }
     position: fixed; z-index: 2; inset: auto 0 0; background: #fff; border-top: 1px solid var(--line);
     padding: 8px 13px max(8px, env(safe-area-inset-bottom)); margin: 0;
   }
+  .repeat-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .repeat-actions button { padding-inline: 5px; }
   .dock-note { margin: 5px 0 0; text-align: center; font-size: 12px; }
   .answer-inputs.multi { grid-template-columns: 1fr; }
 }
@@ -196,14 +201,35 @@ function createPractice(bank, saved) {
   }
   const slots = question => Math.max(1, question.blanks || 0);
   const rounds = {};
-  function round(number = 1) {
-    return { number, submitted: false, answers: {} };
+  function round(number = 1, order = []) {
+    return { number, order, submitted: false, answers: {} };
+  }
+
+  const sameOrder = (items, other) => items.length === other.length
+    && items.every((id, index) => id === other[index]);
+
+  function shuffledOrder(items, previousOrder) {
+    const original = items.map(question => question.id);
+    if (original.length < 2) return [];
+    const shuffled = [...original];
+    for (let last = shuffled.length - 1; last > 0; last--) {
+      const target = Math.floor(Math.random() * (last + 1));
+      [shuffled[last], shuffled[target]] = [shuffled[target], shuffled[last]];
+    }
+    while (sameOrder(shuffled, original) || (shuffled.length > 2 && sameOrder(shuffled, previousOrder))) {
+      shuffled.push(shuffled.shift());
+    }
+    return shuffled;
   }
   if (saved?.version === 1) {
     for (const [key, group] of groups) {
       const old = saved.rounds?.[key];
       if (!old || !Number.isSafeInteger(old.number) || old.number < 1) continue;
-      const restored = round(old.number);
+      const ids = new Set(group.items.map(question => question.id));
+      const order = Array.isArray(old.order) && old.order.length === ids.size
+        && new Set(old.order).size === ids.size && old.order.every(id => ids.has(id))
+        ? [...old.order] : [];
+      const restored = round(old.number, order);
       restored.submitted = old.submitted === true;
       for (const question of group.items) {
         const values = old.answers?.[question.id];
@@ -219,7 +245,12 @@ function createPractice(bank, saved) {
     ? saved.completed : 0;
 
   function current() {
-    return active ? { group: groups.get(active), round: rounds[active] } : null;
+    if (!active) return null;
+    const group = groups.get(active);
+    const savedRound = rounds[active];
+    if (!savedRound.order.length) return { group, round: savedRound };
+    const questions = new Map(group.items.map(question => [question.id, question]));
+    return { group: { ...group, items: savedRound.order.map(id => questions.get(id)) }, round: savedRound };
   }
 
   function mark(id) {
@@ -274,9 +305,11 @@ function createPractice(bank, saved) {
       completed++;
       return true;
     },
-    repeat() {
+    repeat(shuffle = false) {
       if (!active || !rounds[active].submitted) return false;
-      rounds[active] = round(rounds[active].number + 1);
+      const last = rounds[active];
+      const order = shuffle ? shuffledOrder(groups.get(active).items, last.order) : [];
+      rounds[active] = round(last.number + 1, order);
       return true;
     },
     snapshot: () => ({ version: 1, active, completed, rounds }),
@@ -527,21 +560,32 @@ function showRun({ group, round }) {
     markButton(id, index);
     links.append(jump);
   });
-  const primary = round.submitted
-    ? button("primary", "再练一次", () => {
-      if (practice.repeat()) {
+  if (round.submitted) {
+    const actions = element("div", "repeat-actions");
+    actions.setAttribute("role", "group");
+    actions.setAttribute("aria-label", "选择重练题序");
+    function repeat(shuffle) {
+      if (practice.repeat(shuffle)) {
         persist();
         reframe();
       }
-    })
-    : button("primary", "提交本组", () => {
-      if (practice.submit()) {
-        persist();
-        reframe();
-      }
-    });
-  const note = round.submitted ? "重练将从同一组空白题开始。" : "空着的题会标为未作答。";
-  dock.append(primary, element("p", "dock-note", note));
+    }
+    actions.append(
+      button("primary secondary", "按原顺序重练", () => repeat(false)),
+      button("primary", "打乱顺序重练", () => repeat(true)),
+    );
+    dock.append(actions, element("p", "dock-note", "重练同一组题，作答清空。"));
+  } else {
+    dock.append(
+      button("primary", "提交本组", () => {
+        if (practice.submit()) {
+          persist();
+          reframe();
+        }
+      }),
+      element("p", "dock-note", "空着的题会标为未作答。"),
+    );
+  }
   navigator.append(element("h2", "", "本轮进度"), stat, progress, details, dock, storageWarning());
   grid.append(navigator, questions);
   mount.append(header, grid);
