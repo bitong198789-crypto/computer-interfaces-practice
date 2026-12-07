@@ -206,6 +206,143 @@ th { background: var(--mint); }
   .grade-button { min-height: 42px; }
   .draft-actions:has(.secondary[hidden]) { grid-template-columns: 1fr; }
 }
+.qa-account {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+.qa-entry, .qa-secondary, .qa-text-button {
+  border: 1px solid #a8c1b9;
+  border-radius: 8px;
+  padding: 8px 13px;
+  background: var(--card);
+  color: var(--teal-dark);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.qa-entry:hover, .qa-secondary:hover, .qa-text-button:hover {
+  background: var(--mint);
+}
+.qa-entry:disabled, .qa-dialog button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.qa-indicator {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.qa-indicator[data-sync="offline"], .qa-indicator[data-sync="conflict"] {
+  color: #8a441c;
+}
+.qa-dialog {
+  width: min(440px, calc(100% - 30px));
+  max-height: calc(100% - 30px);
+  margin: auto;
+  padding: clamp(20px, 5vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 20px 64px #122d342b;
+}
+.qa-dialog::backdrop {
+  background: #132e36a3;
+}
+.qa-dialog h2 {
+  margin: 0 0 10px;
+  font-size: 1.3rem;
+}
+.qa-description, .qa-account-email {
+  margin: 0 0 16px;
+  color: var(--muted);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.qa-account-email {
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 650;
+}
+.qa-form {
+  display: grid;
+  gap: 12px;
+}
+.qa-field {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.qa-field input {
+  width: 100%;
+  border: 1px solid #bdcec8;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fbfdfc;
+  color: var(--ink);
+  font-size: 16px;
+}
+.qa-field input[name="code"] {
+  letter-spacing: 0.24em;
+  font-variant-numeric: tabular-nums;
+}
+.qa-message {
+  margin: 0;
+  color: var(--teal-dark);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.qa-message[data-kind="error"] {
+  color: #a33430;
+}
+.qa-inline-actions, .qa-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.qa-dialog-actions {
+  justify-content: flex-end;
+}
+.qa-dialog-actions > button {
+  flex: 1 1 auto;
+  width: auto;
+}
+.qa-dialog-actions button:first-child {
+  flex-shrink: 0;
+}
+.qa-text-button {
+  border-color: transparent;
+}
+.qa-stay {
+  display: block;
+  margin: 13px auto 0;
+}
+@media (max-width: 640px) {
+  .qa-account {
+    gap: 5px;
+  }
+  .qa-entry {
+    padding: 6px 9px;
+    white-space: nowrap;
+  }
+  .qa-indicator {
+    font-size: 12px;
+  }
+  .qa-indicator[data-sync="saved"] {
+    display: none;
+  }
+  .masthead-inner:has(.qa-account:not([hidden])) {
+    gap: 8px;
+  }
+  .qa-dialog-actions {
+    flex-direction: column;
+  }
+}
+.masthead-tools { display: flex; align-items: center; gap: 14px; }
+@media (max-width: 640px) { .masthead-tools { gap: 7px; } }
   </style>
 </head>
 <body>
@@ -215,7 +352,10 @@ th { background: var(--mint); }
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         <span>计算机接口技术<span class="brand-separator"> / </span><small>练习站</small></span>
       </button>
-      <span class="round-total" id="round-total"></span>
+      <div class="masthead-tools">
+        <span class="round-total" id="round-total"></span>
+        <div id="account-control" hidden></div>
+      </div>
     </div>
   </header>
   <main class="container" id="app"></main>
@@ -419,6 +559,696 @@ function createPractice(bank, saved) {
 if (typeof module !== "undefined" && module.exports) module.exports = { createPractice };
   </script>
   <script>
+"use strict";
+
+const appwriteSdkUrl = "https://cdn.jsdelivr.net/npm/appwrite@29.5.0/dist/iife/sdk.js";
+const appwriteSdkIntegrity = "sha384-q7RqeakriEd7DumJ9TrlwzGkr910aL53Vkk2akvAW6gmDiOivQjEmCYPsETmNdxX";
+let appwriteSdkPromise;
+
+function loadQuizAppwriteSdk() {
+  if (!appwriteSdkPromise) {
+    appwriteSdkPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = appwriteSdkUrl;
+      script.integrity = appwriteSdkIntegrity;
+      script.crossOrigin = "anonymous";
+      script.async = true;
+      script.onload = () => {
+        if (window.Appwrite?.Client && window.Appwrite?.TablesDB) resolve(window.Appwrite);
+        else reject(new Error("账号服务组件加载失败，请稍后重试。"));
+      };
+      script.onerror = () => {
+        script.remove();
+        reject(new Error("账号服务组件暂时无法连接，请稍后重试。"));
+      };
+      document.head.append(script);
+    }).catch(error => {
+      appwriteSdkPromise = undefined;
+      throw error;
+    });
+  }
+  return appwriteSdkPromise;
+}
+
+function makeAppwriteAdapter(config, loadSdk = loadQuizAppwriteSdk) {
+  const { endpoint, projectId, databaseId, tableId } = config;
+  const address = new URL(endpoint);
+  const isId = value => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/.test(value);
+  if (address.protocol !== "https:" || !/^\/v1\/?$/.test(address.pathname) || address.username
+      || address.password || address.search || address.hash || ![projectId, databaseId, tableId].every(isId)) {
+    throw new Error("账号服务连接配置无效。");
+  }
+
+  let servicesPromise;
+  function services() {
+    if (!servicesPromise) {
+      servicesPromise = Promise.resolve().then(loadSdk).then(sdk => {
+        const client = new sdk.Client().setEndpoint(address.href.replace(/\/$/, "")).setProject(projectId);
+        return { account: new sdk.Account(client), tables: new sdk.TablesDB(client), sdk };
+      }).catch(error => {
+        servicesPromise = undefined;
+        throw error;
+      });
+    }
+    return servicesPromise;
+  }
+
+  const status = (error, value) => Number(error?.code) === value;
+  const rowMissing = error => status(error, 404) && ["row_not_found", "document_not_found"].includes(error.type);
+  const sessionError = () => Object.assign(new Error("登录状态已变化，请重新登录。"), { code: 401 });
+  const conflictError = () => Object.assign(new Error("账号进度已更新，请重新核对。"), { code: "CONFLICT" });
+
+  async function getUser() {
+    const { account } = await services();
+    try {
+      const user = await account.get();
+      if (!isId(user.$id) || typeof user.email !== "string" || !user.email) throw sessionError();
+      return { id: user.$id, email: user.email };
+    } catch (error) {
+      if (status(error, 401)) return null;
+      throw error;
+    }
+  }
+
+  async function assertAccount(userId) {
+    if (!isId(userId) || (await getUser())?.id !== userId) throw sessionError();
+    return services();
+  }
+
+  const rowParams = rowId => ({ databaseId, tableId, rowId });
+  const validSnapshot = snapshot => Boolean(snapshot && typeof snapshot === "object" && snapshot.version === 1);
+
+  function decodeProgress(row) {
+    let snapshot;
+    try {
+      if (typeof row.snapshot === "string") snapshot = JSON.parse(row.snapshot);
+    } catch {
+      throw new Error("账号中的进度格式有误。");
+    }
+    if (!validSnapshot(snapshot) || !Number.isSafeInteger(row.revision) || row.revision < 1) {
+      throw new Error("账号中的进度格式有误。");
+    }
+    return { snapshot, revision: row.revision };
+  }
+
+  return {
+    getUser,
+    async sendCode(email) {
+      if (typeof email !== "string" || !email.trim()) throw new Error("请输入邮箱地址。");
+      const { account, sdk } = await services();
+      const challenge = await account.createEmailToken({ userId: sdk.ID.unique(), email: email.trim() });
+      const tokenId = challenge.userId ?? challenge.$id;
+      if (!isId(tokenId)) throw new Error("账号服务暂时无法生成验证码，请重试。");
+      return tokenId;
+    },
+    async verifyCode(tokenId, code) {
+      if (!isId(tokenId) || typeof code !== "string" || !/^\d{6}$/.test(code)) {
+        throw new Error("请输入邮箱收到的 6 位验证码。");
+      }
+      const { account } = await services();
+      // This SDK version passes the verification token as userId.
+      const session = await account.createSession({ userId: tokenId, secret: code });
+      const user = await getUser();
+      if (!isId(session?.userId) || user?.id !== session.userId) throw sessionError();
+      return user;
+    },
+    async signOut(userId) {
+      try {
+        const { account } = await assertAccount(userId);
+        await account.deleteSession({ sessionId: "current" });
+      } catch (error) {
+        if (!status(error, 401) && !(status(error, 404) && error.type === "user_session_not_found")) throw error;
+      }
+    },
+    async readProgress(userId) {
+      const { tables } = await assertAccount(userId);
+      try {
+        return decodeProgress(await tables.getRow(rowParams(userId)));
+      } catch (error) {
+        if (rowMissing(error)) return null;
+        throw error;
+      }
+    },
+    async writeProgress(userId, snapshot, expectedRevision) {
+      if (!validSnapshot(snapshot) || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0
+          || expectedRevision >= 2147483647) {
+        throw new Error("练习进度格式有误。");
+      }
+      const { tables, sdk } = await assertAccount(userId);
+      const params = rowParams(userId);
+      const data = { snapshot: JSON.stringify(snapshot), revision: expectedRevision + 1 };
+      if (expectedRevision === 0) {
+        try {
+          const owner = sdk.Role.user(userId);
+          await tables.createRow({ ...params, data, permissions: [sdk.Permission.read(owner), sdk.Permission.update(owner)] });
+          return { revision: data.revision };
+        } catch (error) {
+          if (status(error, 409)) throw conflictError();
+          throw error;
+        }
+      }
+
+      const { $id: transactionId } = await tables.createTransaction({ ttl: 60 });
+      try {
+        await tables.updateRow({ ...params, data, transactionId });
+        // Read the committed row after staging, so changes on either side of the read cause a conflict.
+        const latest = await tables.getRow(params);
+        if (latest.revision !== expectedRevision) throw conflictError();
+        await tables.updateTransaction({ transactionId, commit: true });
+        return { revision: data.revision };
+      } catch (error) {
+        try {
+          await tables.updateTransaction({ transactionId, rollback: true });
+        } catch {
+          // An expired or already closed transaction has nothing left to roll back.
+        }
+        if (status(error, 409) || rowMissing(error)) throw conflictError();
+        throw error;
+      }
+    },
+  };
+}
+
+if (typeof module !== "undefined" && module.exports) module.exports = { makeAppwriteAdapter };
+
+"use strict";
+
+function createQuizSync({ adapter, readGuest, apply, setStatus, chooseTransfer, storage, delay = 650 }) {
+  const hintKey = "computer-interfaces.account.session.v1";
+  const cachePrefix = "computer-interfaces.account.pending.v1.";
+  let current = null;
+  let codeTokenId = null;
+  let timer = null;
+  let verifyingUser = null;
+
+  function read(key) {
+    try { return storage?.getItem(key) || null; } catch { return null; }
+  }
+
+  function save(key, value) {
+    try {
+      if (value === null) storage?.removeItem(key);
+      else storage?.setItem(key, value);
+    } catch {
+      // A cloud save remains possible when browser storage is unavailable.
+    }
+  }
+
+  function status(mode, sync) {
+    setStatus({ mode, email: current?.user.email, sync, available: true });
+  }
+
+  function detach(context) {
+    if (current !== context) return;
+    clearTimeout(timer);
+    current = null;
+    codeTokenId = null;
+    verifyingUser = null;
+    if (read(hintKey) === context.user.id) save(hintKey, null);
+    apply(readGuest());
+    status("guest");
+  }
+
+  function persistPending(context) {
+    const value = context.pending
+      ? JSON.stringify({ revision: context.revision, snapshot: context.pending })
+      : null;
+    save(cachePrefix + context.user.id, value);
+  }
+
+  function readPending(id) {
+    try {
+      const value = JSON.parse(read(cachePrefix + id));
+      return Number.isSafeInteger(value?.revision) && value.revision >= 0 && value.snapshot?.version === 1
+        ? value : null;
+    } catch { return null; }
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(() => { void flush(); }, delay);
+  }
+
+  function queue(snapshot) {
+    if (!current) return;
+    current.pending = JSON.parse(JSON.stringify(snapshot));
+    persistPending(current);
+    status("account", "saving");
+    schedule();
+  }
+
+  async function resolveConflict(context) {
+    status("account", "conflict");
+    const remote = await adapter.readProgress(context.user.id);
+    if (current !== context) return;
+    const keepLocal = await chooseTransfer("conflict");
+    if (current !== context) return;
+    context.revision = remote?.revision || 0;
+    if (!keepLocal) {
+      context.pending = null;
+      apply(remote?.snapshot || null);
+    }
+    persistPending(context);
+  }
+
+  async function flush() {
+    clearTimeout(timer);
+    const context = current;
+    if (!context) return;
+    if (context.saving) return context.saving;
+    if (!context.pending) return;
+    const snapshot = context.pending;
+    status("account", "saving");
+    const attempt = async () => {
+      let retry = false;
+      try {
+        const result = await adapter.writeProgress(context.user.id, snapshot, context.revision);
+        if (current !== context) return;
+        context.revision = result.revision;
+        if (context.pending === snapshot) context.pending = null;
+        retry = Boolean(context.pending);
+        persistPending(context);
+        status("account", retry ? "saving" : "saved");
+      } catch (error) {
+        if (current !== context) return;
+        if (Number(error?.code) === 401) {
+          detach(context);
+        } else if (error?.code === "CONFLICT") {
+          try {
+            await resolveConflict(context);
+            if (current !== context) return;
+            retry = Boolean(context.pending);
+            status("account", retry ? "saving" : "saved");
+          } catch (failure) {
+            if (Number(failure?.code) === 401) detach(context);
+            else if (current === context) status("account", "offline");
+          }
+        } else {
+          status("account", "offline");
+        }
+      } finally {
+        context.saving = null;
+        if (current === context && retry) schedule();
+      }
+    };
+    context.saving = attempt();
+    return context.saving;
+  }
+
+  async function attach(user, interactive) {
+    const remote = await adapter.readProgress(user.id);
+    const revision = remote?.revision || 0;
+    const cached = readPending(user.id);
+    const guest = readGuest();
+    let selected = remote?.snapshot || null;
+    let pending = null;
+    if (cached) {
+      const identical = JSON.stringify(cached.snapshot) === JSON.stringify(selected);
+      if (!identical && (cached.revision === revision || await chooseTransfer("conflict"))) {
+        selected = pending = cached.snapshot;
+      }
+    } else if (interactive && guest?.version === 1
+      && (guest.completed || Object.keys(guest.rounds || {}).length || Object.keys(guest.grades || {}).length)
+      && await chooseTransfer(remote ? "existing" : "new")) {
+      selected = pending = guest;
+    }
+    current = { user, revision, pending, saving: null };
+    save(hintKey, user.id);
+    persistPending(current);
+    apply(selected);
+    status("account", pending ? "saving" : "saved");
+    if (pending) await flush();
+  }
+
+  async function restore() {
+    if (current) return;
+    status("loading");
+    try {
+      const user = await adapter.getUser();
+      if (user) await attach(user, false);
+      else save(hintKey, null);
+    } catch {
+      // The visitor can keep using the local practice while the backend is unavailable.
+    } finally {
+      if (!current) status("guest");
+    }
+  }
+
+  async function refresh() {
+    const context = current;
+    if (!context) return;
+    if (context.pending || context.saving) return flush();
+    const revision = context.revision;
+    try {
+      const latest = await adapter.readProgress(context.user.id);
+      if (current !== context || context.pending || context.saving || context.revision !== revision) return;
+      if (latest && latest.revision > revision) {
+        context.revision = latest.revision;
+        apply(latest.snapshot);
+      }
+      status("account", "saved");
+    } catch (error) {
+      if (Number(error?.code) === 401) detach(context);
+      else if (current === context && !context.pending && !context.saving) status("account", "offline");
+    }
+  }
+
+  return {
+    signedIn: () => Boolean(current),
+    hadSession: () => Boolean(read(hintKey)),
+    queue,
+    flush,
+    refresh,
+    restore,
+    handleStorageChange(key, value) {
+      if (current && (key === hintKey || key === null) && current.user.id !== value) detach(current);
+    },
+    async sendCode(email) {
+      codeTokenId = await adapter.sendCode(email);
+      verifyingUser = null;
+    },
+    async verifyCode(code) {
+      if (!codeTokenId) throw new Error("请先获取邮箱验证码。");
+      verifyingUser ??= await adapter.verifyCode(codeTokenId, code);
+      save(hintKey, verifyingUser.id);
+      await attach(verifyingUser, true);
+      codeTokenId = null;
+      verifyingUser = null;
+    },
+    async signOut() {
+      const context = current;
+      if (!context) return;
+      await flush();
+      if (current !== context) return;
+      await adapter.signOut(context.user.id);
+      detach(context);
+    },
+  };
+}
+
+if (typeof module !== "undefined" && module.exports) module.exports = { createQuizSync };
+
+function mountQuizAccountUI(mount, handlers) {
+  const make = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  };
+
+  function button(text, onClick, className = "qa-secondary") {
+    const control = make("button", className, text);
+    control.type = "button";
+    if (onClick) control.addEventListener("click", onClick);
+    return control;
+  }
+
+  function modal(name) {
+    const dialog = make("dialog", "qa-dialog");
+    const heading = make("h2");
+    heading.id = "qa-" + name + "-title";
+    dialog.setAttribute("aria-labelledby", heading.id);
+    document.body.append(dialog);
+    return { dialog, heading };
+  }
+
+  let state = { mode: "guest", available: true };
+  let email = "";
+  let codeRequested = false;
+  let working = false;
+  let loginPanel = "";
+  let currentTransfer;
+  const login = modal("account");
+  const transfer = modal("transfer");
+  const entry = button("登录", openAccount, "qa-entry");
+  const indicator = make("span", "qa-indicator");
+  indicator.setAttribute("role", "status");
+  mount.classList.add("qa-account");
+  mount.append(indicator, entry);
+
+  const syncLabels = {
+    saved: "已同步",
+    saving: "同步中",
+    offline: "待同步",
+    conflict: "进度冲突"
+  };
+
+  function closeAccount() {
+    if (login.dialog.open) login.dialog.close();
+  }
+
+  login.dialog.addEventListener("cancel", event => {
+    if (working) event.preventDefault();
+  });
+
+  function setStatus(next) {
+    state = { ...state, ...next };
+    mount.hidden = state.available === false;
+    entry.disabled = state.mode === "loading";
+    entry.textContent = state.mode === "account" ? "账号"
+      : state.mode === "loading" ? "正在连接" : "登录";
+    indicator.textContent = state.mode === "account" ? syncLabels[state.sync] || "" : "";
+    indicator.dataset.sync = state.sync || "";
+    indicator.hidden = !indicator.textContent;
+
+    if (state.available === false) {
+      closeAccount();
+      resolveTransfer(false);
+    } else if (login.dialog.open && state.mode === "account") {
+      if (loginPanel === "mail") {
+        closeAccount();
+      } else if (!working) {
+        renderAccount();
+      } else {
+        const status = login.dialog.querySelector(".qa-sync-state");
+        if (status) status.textContent = syncLabels[state.sync] || "";
+      }
+    } else if (login.dialog.open && state.mode === "guest" && loginPanel === "session") {
+      closeAccount();
+    }
+    if (state.mode === "account") {
+      email = "";
+      codeRequested = false;
+    }
+  }
+
+  function alertBox() {
+    const node = make("p", "qa-message");
+    node.setAttribute("role", "status");
+    node.hidden = true;
+    return node;
+  }
+
+  function say(node, text, kind = "") {
+    node.textContent = text;
+    node.hidden = !text;
+    node.dataset.kind = kind;
+  }
+
+  function pending(isBusy) {
+    working = isBusy;
+    if (isBusy) login.dialog.setAttribute("aria-busy", "true");
+    else login.dialog.removeAttribute("aria-busy");
+    for (const control of login.dialog.querySelectorAll("button, input")) {
+      control.disabled = isBusy;
+    }
+  }
+
+  async function perform(action, alert, before, failed, succeeded) {
+    if (working) return;
+    pending(true);
+    say(alert, before);
+    try {
+      await action();
+      succeeded?.();
+    } catch (error) {
+      const message = typeof error?.userMessage === "string" ? error.userMessage : failed;
+      say(alert, message, "error");
+    } finally {
+      pending(false);
+    }
+  }
+
+  function field(label, type, name) {
+    const wrap = make("label", "qa-field", label);
+    const input = make("input");
+    input.type = type;
+    input.name = name;
+    input.required = true;
+    wrap.append(input);
+    return { wrap, input };
+  }
+
+  function submitButton(text) {
+    const control = button(text, null, "primary");
+    control.type = "submit";
+    return control;
+  }
+
+  function focusField() {
+    login.dialog.querySelector("input, button")?.focus();
+  }
+
+  function renderLogin() {
+    loginPanel = "mail";
+    login.heading.textContent = "登录练习站";
+    const desc = make("p", "qa-description", codeRequested
+      ? "验证码已发往 " + email + "。"
+      : "登录后，可以在不同设备上继续当前账号的练习。");
+    const form = make("form", "qa-form");
+    const alert = alertBox();
+
+    if (!codeRequested) {
+      const address = field("邮箱地址", "email", "email");
+      address.input.autocomplete = "email";
+      address.input.value = email;
+      form.append(address.wrap, alert, submitButton("发送验证码"));
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        const target = address.input.value.trim();
+        if (!target) return;
+        email = target;
+        perform(
+          () => handlers.sendCode(target), alert, "正在发送验证码…",
+          "验证码发送失败，请确认邮箱地址后重试。",
+          () => {
+            codeRequested = true;
+            if (login.dialog.open) {
+              renderLogin();
+              pending(false);
+              focusField();
+            }
+          }
+        );
+      });
+    } else {
+      const otp = field("验证码", "text", "code");
+      otp.input.autocomplete = "one-time-code";
+      otp.input.inputMode = "numeric";
+      otp.input.pattern = "[0-9]{6}";
+      otp.input.maxLength = 6;
+      const tools = make("div", "qa-inline-actions");
+      tools.append(
+        button("重新发送验证码", () => perform(
+          () => handlers.sendCode(email), alert, "正在发送验证码…",
+          "验证码发送失败，请稍后重试。",
+          () => say(alert, "新的验证码已发送。")
+        ), "qa-text-button"),
+        button("更换邮箱", () => {
+          codeRequested = false;
+          renderLogin();
+          focusField();
+        }, "qa-text-button")
+      );
+      form.append(otp.wrap, alert, submitButton("验证并登录"), tools);
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        const code = otp.input.value.trim();
+        if (!/^[0-9]{6}$/.test(code)) return;
+        perform(
+          () => handlers.verifyCode(code), alert, "正在验证…",
+          "验证失败，请检查验证码或重新发送。",
+          () => {
+            if (state.mode === "account") closeAccount();
+          }
+        );
+      });
+    }
+
+    const stay = button("继续游客练习", closeAccount, "qa-text-button qa-stay");
+    login.dialog.replaceChildren(login.heading, desc, form, stay);
+    if (working) pending(true);
+  }
+
+  function renderAccount() {
+    loginPanel = "session";
+    login.heading.textContent = "练习账号";
+    const address = make("p", "qa-account-email", state.email || "已登录");
+    const status = make("p", "qa-description qa-sync-state", syncLabels[state.sync] || "");
+    const actions = make("div", "qa-dialog-actions");
+    const alert = alertBox();
+    if (state.sync === "offline" || state.sync === "conflict") {
+      actions.append(button("重试同步", () => perform(
+        () => handlers.retrySync(), alert, "正在同步…",
+        "同步失败，请检查网络后重试。",
+        closeAccount
+      ), "primary"));
+    }
+    actions.append(button("退出登录", () => perform(
+      () => handlers.signOut(), alert, "正在退出…",
+      "退出失败，请稍后重试。",
+      closeAccount
+    )), button("返回练习", closeAccount));
+    login.dialog.replaceChildren(login.heading, address, status, alert, actions);
+    if (working) pending(true);
+  }
+
+  function openAccount() {
+    if (state.available === false || state.mode === "loading" || login.dialog.open || transfer.dialog.open) return;
+    if (state.mode === "account") renderAccount();
+    else renderLogin();
+    login.dialog.showModal();
+    focusField();
+  }
+
+  const copy = {
+    new: {
+      title: "导入游客进度？",
+      text: "可以把此浏览器的作答、交卷记录和掌握标记复制到账号。",
+      useCloud: "使用空白账号",
+      useLocal: "导入游客进度"
+    },
+    existing: {
+      title: "选择要继续的进度",
+      text: "账号已有练习进度。导入会用此浏览器的游客进度替换账号记录。本浏览器里的游客记录会保留。",
+      useCloud: "使用账号进度",
+      useLocal: "用游客进度替换账号记录"
+    },
+    conflict: {
+      title: "选择要同步的进度",
+      text: "另一设备已保存了更新的账号进度。可以使用云端最新进度，也可以用当前设备的进度替换云端。",
+      useCloud: "使用云端最新进度",
+      useLocal: "用当前进度替换云端"
+    }
+  };
+
+  function resolveTransfer(useLocal) {
+    const resolve = currentTransfer;
+    currentTransfer = null;
+    if (transfer.dialog.open) transfer.dialog.close();
+    resolve?.(useLocal);
+  }
+
+  transfer.dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    resolveTransfer(false);
+  });
+
+  function chooseTransfer(variant) {
+    const details = copy[variant];
+    if (!details) throw new TypeError("Unknown transfer choice");
+    if (state.available === false) return Promise.resolve(false);
+    closeAccount();
+    if (currentTransfer) resolveTransfer(false);
+
+    transfer.heading.textContent = details.title;
+    const desc = make("p", "qa-description", details.text);
+    const actions = make("div", "qa-dialog-actions");
+    const cloud = button(details.useCloud, () => resolveTransfer(false));
+    const local = button(details.useLocal, () => resolveTransfer(true), "primary");
+    actions.append(cloud, local);
+    transfer.dialog.replaceChildren(transfer.heading, desc, actions);
+    transfer.dialog.showModal();
+    cloud.focus();
+    return new Promise(resolve => { currentTransfer = resolve; });
+  }
+
+  setStatus(state);
+  return { setStatus, chooseTransfer };
+}
+
+if (typeof module !== "undefined" && module.exports) module.exports = { mountQuizAccountUI };
+
     "use strict";
 
 const bank = JSON.parse(document.getElementById("question-data").textContent);
@@ -435,7 +1265,8 @@ try {
 } catch {
   storageWorks = false;
 }
-const practice = createPractice(bank, saved);
+let practice = createPractice(bank, saved);
+let accountSync = null;
 let mode = practice.current()?.group.mode || "topic";
 const chosen = { topic: practice.list("topic")[0]?.key, type: practice.list("type")[0]?.key };
 if (practice.current()) chosen[mode] = practice.current().group.key;
@@ -455,6 +1286,10 @@ function button(className, text, action) {
 }
 
 function persist() {
+  if (accountSync?.signedIn()) {
+    accountSync.queue(practice.snapshot());
+    return;
+  }
   try {
     localStorage.setItem(storageName, JSON.stringify(practice.snapshot()));
     storageWorks = true;
@@ -466,7 +1301,7 @@ function persist() {
 
 function storageWarning() {
   const warning = element("p", "storage-warning", "当前浏览器无法保存进度，请在此页面完成这一轮。");
-  warning.hidden = storageWorks;
+  warning.hidden = storageWorks || Boolean(accountSync?.signedIn());
   warning.setAttribute("role", "status");
   return warning;
 }
@@ -827,6 +1662,55 @@ function render() {
 
 document.getElementById("home-link").addEventListener("click", backHome);
 render();
+
+const accountConfig = Object.freeze({
+  endpoint: "https://sgp.cloud.appwrite.io/v1",
+  projectId: "6b11a8c1000cf260e0e8",
+  databaseId: "quiz",
+  tableId: "progress",
+  hostname: "bitong198789-crypto.github.io",
+});
+
+const accountMount = document.getElementById("account-control");
+if (location.protocol === "https:" && location.hostname === accountConfig.hostname) {
+  const ui = mountQuizAccountUI(accountMount, {
+    sendCode: email => accountSync.sendCode(email),
+    verifyCode: code => accountSync.verifyCode(code),
+    signOut: () => accountSync.signOut(),
+    retrySync: () => accountSync.refresh(),
+  });
+  function readGuest() {
+    try { return JSON.parse(localStorage.getItem(storageName) || "null"); } catch { return null; }
+  }
+  let browserStorage;
+  try { browserStorage = window.localStorage; } catch { browserStorage = null; }
+  accountSync = createQuizSync({
+    adapter: makeAppwriteAdapter(accountConfig),
+    readGuest,
+    apply(snapshot) {
+      practice = createPractice(bank, snapshot);
+      const active = practice.current();
+      if (active) {
+        mode = active.group.mode;
+        chosen[mode] = active.group.key;
+      }
+      reframe();
+    },
+    setStatus: ui.setStatus,
+    chooseTransfer: ui.chooseTransfer,
+    storage: browserStorage,
+  });
+  ui.setStatus({mode: "guest", available: true});
+  if (accountSync.hadSession()) void accountSync.restore();
+  window.addEventListener("storage", event => accountSync.handleStorageChange(event.key, event.newValue));
+  window.addEventListener("online", () => { void accountSync.refresh(); });
+  window.addEventListener("focus", () => { void accountSync.refresh(); });
+  window.addEventListener("pagehide", () => { void accountSync.flush(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void accountSync.refresh();
+  });
+}
+
   </script>
 </body>
 </html>
