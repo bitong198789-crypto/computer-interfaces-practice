@@ -206,6 +206,161 @@ th { background: var(--mint); }
   .grade-button { min-height: 42px; }
   .draft-actions:has(.secondary[hidden]) { grid-template-columns: 1fr; }
 }
+
+/* Knowledge and practice panels share the site's controls and colors. */
+.study-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 1px solid #b8d4ca;
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--teal-dark);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.study-action:hover { background: var(--mint); border-color: #82ae9e; }
+.study-action.danger-action { color: #963e2d; border-color: #e0b1a4; }
+.study-action.danger-action:hover { background: #fff2ed; }
+.study-action.hero-history { margin-top: 16px; background: transparent; color: #e6f6f0; border-color: #668b85; }
+.study-action.hero-history:hover { background: #275453; }
+.study-actions, .selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.selection-actions .primary { flex: 1 1 90px; width: auto; }
+.selection > .study-action { margin-bottom: 8px; }
+.run-header-actions { margin-bottom: 14px; }
+.run-header-actions .back { margin: 0; }
+.question-head .study-action { margin-left: auto; min-height: 30px; padding: 4px 8px; flex-shrink: 0; }
+
+.sample-form {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin-top: 16px;
+}
+.sample-form .run-meta { margin: 0; }
+.sample-quantity, .sample-shuffle { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.sample-quantity { justify-content: space-between; }
+.sample-count, .chapter-picker select {
+  border: 1px solid #b8ccc5;
+  border-radius: 8px;
+  padding: 7px 9px;
+  color: var(--ink);
+  background: var(--card);
+  font: inherit;
+}
+.sample-count { width: 84px; }
+.sample-shuffle input { accent-color: var(--teal); }
+
+.study-dialog {
+  width: min(880px, calc(100vw - 36px));
+  max-height: min(88vh, 840px);
+  padding: 0;
+  overflow: hidden;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 24px 72px #172b3945;
+}
+.study-dialog[open] { display: flex; flex-direction: column; }
+.study-dialog::backdrop { background: #172b3980; }
+body:has(.study-dialog[open]) { overflow: hidden; }
+.study-dialog-head {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.study-dialog-head h2 { margin: 0; font-size: clamp(18px, 2.3vw, 25px); line-height: 1.35; }
+.study-dialog-head .study-action { flex-shrink: 0; }
+.study-dialog-body { min-height: 0; flex: 1 1 auto; overflow: auto; padding: 17px 22px; overscroll-behavior: contain; }
+.chapter-dialog { width: min(1050px, calc(100vw - 36px)); height: min(78vh, 700px); }
+.chapter-dialog .study-dialog-body {
+  padding: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(178px, 23%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.chapter-sidebar {
+  padding: 17px 13px;
+  min-height: 0;
+  overflow: auto;
+  background: #f2f7f5;
+  border-right: 1px solid var(--line);
+}
+.chapter-picker { display: grid; gap: 7px; margin-bottom: 14px; font-size: 14px; }
+.chapter-picker select { width: 100%; }
+.chapter-index-title { margin: 0 0 10px; padding-inline: 8px; color: var(--muted); font-weight: 700; }
+.chapter-contents { display: grid; gap: 4px; }
+.chapter-link {
+  border: 0;
+  padding: 8px 9px;
+  border-radius: 8px;
+  color: var(--teal-dark);
+  background: transparent;
+  text-align: left;
+  line-height: 1.45;
+}
+.chapter-link:hover, .chapter-link[aria-current] { background: #dceee6; }
+.chapter-link[aria-current] { font-weight: 700; }
+.chapter-reader {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px clamp(16px, 4vw, 38px);
+}
+.chapter-section { padding-bottom: 16px; }
+.chapter-section + .chapter-section { border-top: 1px solid var(--line); padding-top: 16px; }
+.chapter-section h3 { margin: 0 0 10px; line-height: 1.45; }
+.chapter-section ul { margin: 0; padding-inline-start: 20px; line-height: 1.65; }
+.chapter-section li + li { margin-top: 9px; }
+.history-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+.history-card h3, .history-question h3 { margin: 0; font-size: 17px; }
+.history-question {
+  margin-top: 17px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.history-question h3 { margin-bottom: 8px; }
+.history-empty { color: var(--muted); }
+.confirm-study-dialog { width: min(440px, calc(100vw - 30px)); }
+.confirm-study-dialog .danger-action { margin-top: 13px; }
+@media (max-width: 640px) {
+  .study-dialog { width: calc(100vw - 20px); max-height: 91vh; }
+  .study-dialog-head, .study-dialog-body { padding: 13px; }
+  .chapter-dialog { height: 86vh; }
+  .chapter-dialog .study-dialog-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .chapter-sidebar { padding: 8px 11px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .chapter-picker { grid-template-columns: auto minmax(0, 1fr); align-items: center; margin-bottom: 7px; }
+  .chapter-index-title { display: none; }
+  .chapter-contents { display: flex; overflow-x: auto; padding-bottom: 3px; }
+  .chapter-link { flex: 0 0 auto; }
+  .chapter-reader { padding: 14px; }
+  .question-head .study-action { font-size: 12px; }
+}
 .qa-account {
   display: flex;
   flex: 0 0 auto;
@@ -367,6 +522,7 @@ th { background: var(--mint); }
 
 function createPractice(bank, saved) {
   const groups = new Map();
+  const sampleGroups = new Map();
   for (const { id, name } of bank.topics) {
     const key = "topic:" + id;
     groups.set(key, { key, name, mode: "topic", items: bank.questions.filter(q => q.topic === id) });
@@ -374,8 +530,12 @@ function createPractice(bank, saved) {
   for (const name of ["选择题", "填空题", "名词解释题", "简答题", "编程题"]) {
     const key = "type:" + name;
     const items = bank.questions.filter(q => q.type === name);
-    if (items.length) groups.set(key, { key, name, mode: "type", items });
+    if (!items.length) continue;
+    groups.set(key, { key, name, mode: "type", items });
+    const sampleKey = "sample:" + name;
+    sampleGroups.set(sampleKey, { key: sampleKey, name: name + " · 抽题练习", mode: "type", items });
   }
+
   const slots = question => Math.max(1, question.blanks || 0);
   const reviewKey = "review:weak";
   const review = { key: reviewKey, name: "错题和不熟题", mode: "review" };
@@ -383,6 +543,12 @@ function createPractice(bank, saved) {
   const grades = new Map();
   const allowedGrades = new Set(["mastered", "unsure", "wrong"]);
   const rounds = {};
+  const records = new Map();
+  const deleted = new Set();
+  const validId = value => typeof value === "string" && value.length > 0 && value.length <= 200;
+  const validNumber = value => Number.isSafeInteger(value) && value >= 1;
+  const legacyId = (key, number) => "legacy:" + key + ":" + number;
+
   function round(number = 1, order = [], itemIds) {
     const result = { number, order, submitted: false, answers: {} };
     if (itemIds) result.itemIds = itemIds;
@@ -390,7 +556,12 @@ function createPractice(bank, saved) {
   }
 
   function groupFor(key) {
-    if (key !== reviewKey) return groups.get(key);
+    if (key !== reviewKey) {
+      const sample = sampleGroups.get(key);
+      if (!sample) return groups.get(key);
+      const itemIds = rounds[key]?.itemIds;
+      return itemIds ? { ...sample, items: itemIds.map(id => questionsById.get(id)) } : sample;
+    }
     const items = bank.questions.filter(({ id }) => {
       const grade = grades.get(id);
       return grade === "wrong" || grade === "unsure";
@@ -411,45 +582,90 @@ function createPractice(bank, saved) {
   const sameOrder = (items, other) => items.length === other.length
     && items.every((id, index) => id === other[index]);
 
-  function shuffledOrder(items, previousOrder) {
-    const original = items.map(question => question.id);
-    if (original.length < 2) return [];
-    const shuffled = [...original];
+  function shuffle(values) {
+    const shuffled = [...values];
     for (let last = shuffled.length - 1; last > 0; last--) {
       const target = Math.floor(Math.random() * (last + 1));
       [shuffled[last], shuffled[target]] = [shuffled[target], shuffled[last]];
     }
+    return shuffled;
+  }
+
+  function shuffledOrder(items, previousOrder) {
+    const original = items.map(question => question.id);
+    if (original.length < 2) return [];
+    const shuffled = shuffle(original);
     while (sameOrder(shuffled, original) || (shuffled.length > 2 && sameOrder(shuffled, previousOrder))) {
       shuffled.push(shuffled.shift());
     }
     return shuffled;
   }
+
+  function recordFromRound(id, key, name, savedRound, items, submittedAt) {
+    const questionIds = savedRound.order.length ? [...savedRound.order] : items.map(question => question.id);
+    const answers = Object.fromEntries(questionIds.filter(id => savedRound.answers[id])
+      .map(id => [id, [...savedRound.answers[id]]]));
+    const answered = questionIds.filter(id => answers[id]?.some(value => value.trim())).length;
+    return { id, key, name, number: savedRound.number, submittedAt, questionIds, answers, answered };
+  }
+
+  function restoreRecord(old) {
+    if (!validId(old?.id) || deleted.has(old.id) || !validId(old.key)
+      || !validNumber(old.number) || !Array.isArray(old.questionIds)
+      || typeof old.name !== "string" || !old.name.trim()) return;
+    const questionIds = [...new Set(old.questionIds.filter(validId))];
+    if (!questionIds.length) return;
+    const answers = Object.fromEntries(questionIds.filter(id => Array.isArray(old.answers?.[id]))
+      .map(id => [id, old.answers[id].map(value => typeof value === "string" ? value.slice(0, 8000) : "")]));
+    const answered = questionIds.filter(id => answers[id]?.some(value => value.trim())).length;
+    records.set(old.id, {
+      id: old.id, key: old.key, name: old.name.slice(0, 200), number: old.number,
+      submittedAt: validNumber(old.submittedAt) ? old.submittedAt : null, questionIds, answers, answered,
+    });
+  }
+
   if (saved?.version === 1) {
+    if (Array.isArray(saved.deletedHistoryIds)) {
+      for (const id of saved.deletedHistoryIds) if (validId(id)) deleted.add(id);
+    }
+    if (Array.isArray(saved.history)) {
+      for (const old of saved.history) restoreRecord(old);
+    }
     for (const { id } of bank.questions) {
       const value = saved.grades?.[id];
       if (allowedGrades.has(value)) grades.set(id, value);
     }
-    for (const key of [...groups.keys(), reviewKey]) {
+    for (const key of [...groups.keys(), ...sampleGroups.keys(), reviewKey]) {
       const old = saved.rounds?.[key];
-      if (!old || !Number.isSafeInteger(old.number) || old.number < 1) continue;
+      if (!validNumber(old?.number)) continue;
+      const submitted = old.submitted === true;
+      const recordId = validId(old.recordId) ? old.recordId : legacyId(key, old.number);
+      if (submitted && deleted.has(recordId)) continue;
+
+      const base = groups.get(key) || sampleGroups.get(key) || review;
       let itemIds;
-      if (key === reviewKey) {
+      if (key === reviewKey || sampleGroups.has(key)) {
         if (!Array.isArray(old.itemIds)) continue;
-        itemIds = [...new Set(old.itemIds.filter(id => questionsById.has(id)))];
+        const allowed = sampleGroups.has(key) ? new Set(base.items.map(question => question.id)) : questionsById;
+        itemIds = [...new Set(old.itemIds.filter(id => allowed.has(id)))];
         if (!itemIds.length) continue;
       }
-      const items = itemIds ? itemIds.map(id => questionsById.get(id)) : groups.get(key).items;
+      const items = itemIds ? itemIds.map(id => questionsById.get(id)) : base.items;
       const ids = new Set(items.map(question => question.id));
       const order = Array.isArray(old.order) && old.order.length === ids.size
         && new Set(old.order).size === ids.size && old.order.every(id => ids.has(id))
         ? [...old.order] : [];
       const restored = round(old.number, order, itemIds);
-      restored.submitted = old.submitted === true;
+      restored.submitted = submitted;
       for (const question of items) {
         const values = old.answers?.[question.id];
         if (!Array.isArray(values)) continue;
         restored.answers[question.id] = Array.from({ length: slots(question) }, (_, n) =>
           typeof values[n] === "string" ? values[n].slice(0, 8000) : "");
+      }
+      if (submitted) {
+        restored.recordId = recordId;
+        if (!records.has(recordId)) records.set(recordId, recordFromRound(recordId, key, base.name, restored, items, null));
       }
       rounds[key] = restored;
     }
@@ -461,14 +677,14 @@ function createPractice(bank, saved) {
   function current() {
     if (!active) return null;
     const savedRound = rounds[active];
-    const base = active === reviewKey ? review : groups.get(active);
+    const base = active === reviewKey ? review : groups.get(active) || sampleGroups.get(active);
     const items = savedRound.order.length ? savedRound.order.map(id => questionsById.get(id)) : activeItems();
     return { group: { ...base, items }, round: savedRound };
   }
 
   function activeItems() {
-    if (active === reviewKey) return rounds[active].itemIds.map(id => questionsById.get(id));
-    return groups.get(active)?.items || [];
+    const itemIds = rounds[active]?.itemIds;
+    return itemIds ? itemIds.map(id => questionsById.get(id)) : groups.get(active)?.items || [];
   }
 
   function questionStatus(question) {
@@ -520,9 +736,26 @@ function createPractice(bank, saved) {
           if (!itemIds.length) return false;
           rounds[key] = round((previous?.number || 0) + 1, [], itemIds);
         }
+      } else if (sampleGroups.has(key)) {
+        if (!rounds[key]) return false;
       } else {
         if (!groups.has(key)) return false;
         rounds[key] ??= round();
+      }
+      active = key;
+      return true;
+    },
+    startSample(typeKey, count, shuffleOrder = true) {
+      const group = groups.get(typeKey);
+      if (group?.mode !== "type") return false;
+      const key = "sample:" + group.name;
+      const previous = rounds[key];
+      if (!previous || previous.submitted) {
+        if (!validNumber(count) || count > group.items.length) return false;
+        const ids = new Set(shuffle(group.items.map(question => question.id)).slice(0, count));
+        const items = group.items.filter(question => ids.has(question.id));
+        const order = shuffleOrder ? shuffledOrder(items, previous?.order || []) : [];
+        rounds[key] = round((previous?.number || 0) + 1, order, items.map(question => question.id));
       }
       active = key;
       return true;
@@ -541,7 +774,12 @@ function createPractice(bank, saved) {
     },
     submit() {
       if (!active || rounds[active].submitted) return false;
-      rounds[active].submitted = true;
+      const { group, round: submitted } = current();
+      const submittedAt = Date.now();
+      const id = globalThis.crypto?.randomUUID?.() ?? [submittedAt, completed, Math.random()].join("-");
+      submitted.submitted = true;
+      submitted.recordId = id;
+      records.set(id, recordFromRound(id, active, group.name, submitted, group.items, submittedAt));
       completed++;
       return true;
     },
@@ -552,7 +790,25 @@ function createPractice(bank, saved) {
       rounds[active] = round(last.number + 1, order, last.itemIds);
       return true;
     },
-    snapshot: () => ({ version: 1, active, completed, rounds, grades: Object.fromEntries(grades) }),
+    history() {
+      return [...records.values()].reverse().sort((a, b) => (b.submittedAt ?? 0) - (a.submittedAt ?? 0));
+    },
+    deleteRecord(id) {
+      const record = records.get(id);
+      if (!record) return false;
+      records.delete(id);
+      deleted.add(id);
+      const latest = rounds[record.key];
+      if (latest?.submitted && latest.recordId === id) {
+        delete rounds[record.key];
+        if (active === record.key) active = null;
+      }
+      return true;
+    },
+    snapshot: () => ({
+      version: 1, active, completed, rounds, grades: Object.fromEntries(grades),
+      history: [...records.values()], deletedHistoryIds: [...deleted],
+    }),
   };
 }
 
@@ -733,6 +989,23 @@ if (typeof module !== "undefined" && module.exports) module.exports = { makeAppw
 
 "use strict";
 
+function mergePracticeHistory(selected, other) {
+  if (!selected || !other) return selected;
+  const records = Array.isArray(selected.history) ? selected.history : [];
+  const otherRecords = Array.isArray(other.history) ? other.history : [];
+  const removed = Array.isArray(selected.deletedHistoryIds) ? selected.deletedHistoryIds : [];
+  const otherRemoved = Array.isArray(other.deletedHistoryIds) ? other.deletedHistoryIds : [];
+  const deleted = new Set([...removed, ...otherRemoved].filter(id => typeof id === "string"));
+  const merged = new Map();
+  for (const record of [...records, ...otherRecords]) {
+    const id = record?.id;
+    if (typeof id === "string" && !deleted.has(id) && !merged.has(id)) merged.set(id, record);
+  }
+  if (merged.size === records.length && deleted.size === removed.length &&
+      records.every(record => merged.get(record?.id) === record)) return selected;
+  return { ...selected, history: [...merged.values()], deletedHistoryIds: [...deleted] };
+}
+
 function createQuizSync({ adapter, readGuest, apply, setStatus, chooseTransfer, storage, delay = 650 }) {
   const hintKey = "computer-interfaces.account.session.v1";
   const cachePrefix = "computer-interfaces.account.pending.v1.";
@@ -804,10 +1077,12 @@ function createQuizSync({ adapter, readGuest, apply, setStatus, chooseTransfer, 
     const keepLocal = await chooseTransfer("conflict");
     if (current !== context) return;
     context.revision = remote?.revision || 0;
-    if (!keepLocal) {
-      context.pending = null;
-      apply(remote?.snapshot || null);
-    }
+    const local = context.pending;
+    const cloud = remote?.snapshot || null;
+    const selected = keepLocal ? local : cloud;
+    const combined = mergePracticeHistory(selected, keepLocal ? cloud : local);
+    context.pending = combined === cloud ? null : combined;
+    if (!keepLocal || combined !== local) apply(combined);
     persistPending(context);
   }
 
@@ -864,8 +1139,15 @@ function createQuizSync({ adapter, readGuest, apply, setStatus, chooseTransfer, 
     let pending = null;
     if (cached) {
       const identical = JSON.stringify(cached.snapshot) === JSON.stringify(selected);
-      if (!identical && (cached.revision === revision || await chooseTransfer("conflict"))) {
-        selected = pending = cached.snapshot;
+      if (!identical) {
+        const cloud = selected;
+        if (cached.revision === revision) {
+          selected = pending = cached.snapshot;
+        } else {
+          const keepLocal = await chooseTransfer("conflict");
+          selected = mergePracticeHistory(keepLocal ? cached.snapshot : cloud, keepLocal ? cloud : cached.snapshot);
+          if (selected !== cloud) pending = selected;
+        }
       }
     } else if (interactive && guest?.version === 1
       && (guest.completed || Object.keys(guest.rounds || {}).length || Object.keys(guest.grades || {}).length)
@@ -1249,6 +1531,8 @@ function mountQuizAccountUI(mount, handlers) {
 
 if (typeof module !== "undefined" && module.exports) module.exports = { mountQuizAccountUI };
 
+const chapterGuide = {"t1":[{"title":"执行部件、总线接口与预取","bullets":["8086 的 EU 负责译码、执行、运算和管理通用寄存器。BIU 形成物理地址，访问存储器和 I/O，并把预取的指令送进 6 字节队列。","执行与预取可以重叠。遇到改变取指地址的转移时，BIU 清空旧队列，从新的 CS:IP 处取指。"]},{"title":"地址线、数据线与时钟","bullets":["8086 有 20 位地址线和 16 位外部数据线，可寻址 1 MiB。8088 的外部数据宽度为 8 位，内部架构仍是 16 位。","时钟周期 T=1/f。计算时把 MHz 换算为 10⁶ Hz，例如 250 MHz 对应 4 ns。"]},{"title":"分段与地址换算","bullets":["逻辑地址由 16 位段值和 16 位偏移组成。物理地址=段值×10H+偏移，原始 8086 对外输出结果的低 20 位。","偏移范围为 0000H～FFFFH，单段最多 64 KiB。相邻段基址只差 16 字节，逻辑段可以重叠，同一物理地址可以对应多个逻辑地址。","反求偏移时从物理地址减去段基址。反求段值时，先减偏移，再把差除以 10H。"]},{"title":"取指、栈顶与复位","bullets":["CS:IP 标记下一条取指位置，SS:SP 标记当前栈顶。压入一个字时 SP 减 2，弹出一个字时 SP 加 2。","原始 8086 复位后 CS=FFFFH、IP=0000H，预取队列为空，首条指令的物理地址为 FFFF0H。"]},{"title":"状态标志与控制标志","bullets":["CF 看无符号进位或借位，OF 看有符号溢出，AF 看低四位进位或借位，PF 看结果低 8 位的偶校验，ZF 看是否为零，SF 取结果最高位。","DF 控制串操作索引方向，IF 控制可屏蔽中断，TF 控制单步。按题目中每条指令实际修改的标志位追踪。"]}],"t2":[{"title":"指令、操作码和操作数","bullets":["操作码指明要执行的操作。操作数提供数据或数据的位置，常见来源有立即数、寄存器和内存。","Intel 汇编语法通常写成「指令 目的, 源」。立即数直接写在指令中，寄存器名可以代表所存的数据，也可用来参与地址计算。"]},{"title":"内存寻址与默认段","bullets":["直接、寄存器间接、寄存器相对、基址变址、相对基址变址都访问内存。合法组合是 BX 或 BP 加 SI 或 DI，可再加位移。","有效地址用寄存器和位移计算。含 BP 的地址默认使用 SS，其余常见数据地址默认使用 DS。先求偏移，再加段基址。"]},{"title":"有效地址、字节序与栈","bullets":["LEA 取段内偏移，MOV 可读出内存内容。16 位字以小端顺序存放，低字节在低地址，高字节在后一单元。","PUSH 先使 SP 减 2 再写一个字，POP 先读一个字再使 SP 加 2。栈按后进先出的顺序工作，弹栈后旧字节未必会被清除。"]},{"title":"移位、掩码与标志判定","bullets":["SHL/SAL 左移补 0，SHR 右移补 0，SAR 右移补符号位。ROL/ROR 把移出的位绕回另一端，RCL/RCR 把 CF 一起参加循环。","AND 适合清位，OR 适合置位，XOR 适合翻转，TEST 只设置标志而不回写结果。PF 计算结果低 8 位里 1 的个数，偶数个时置 1。"]},{"title":"指令合法性与分支追踪","bullets":["一般双操作数指令要求位宽匹配，两个显式操作数通常不能都是内存。原始 8086 的 PUSH/POP 按字操作，IN 的端口地址用 8 位立即数或 DX。","CMP 按减法设置标志而保留操作数。JZ 看 ZF，JNC 看 CF=0。逐条追踪分支前最后一次修改这些标志的指令。"]}],"t3":[{"title":"汇编语言与伪指令","bullets":["汇编源码使用助记符、符号和标号表示指令与数据。汇编器将源码翻译为目标代码，处理器执行的是机器码。","伪指令供汇编器处理。DB、DW 等可以在目标文件中生成数据，EQU 给符号关联常量，都不由 CPU 当作机器指令执行。"]},{"title":"数据定义与读写","bullets":["DB、DW、DD 每个元素分别占 1、2、4 字节，DUP 声明重复元素，字符串占用空间按编码后的字节数计算。","EQU 命名的常量没有用于回写的存储单元。搬运和比较变量时先核对字节或字宽，必要时先经寄存器中转。"]},{"title":"分支、循环与回写","bullets":["用寄存器保存中间结果，分步做加减，最后回写目的单元。无符号比较使用 JB、JAE 等相应跳转，边界值要单独检查。","含首尾的累加循环要实际走过末端值。分段函数可以先按范围分支，再在各分支计算，最后汇合写回。无符号值右移两位相当于整除 4。"]},{"title":"乘法和跨字计算","bullets":["无符号 MUL 的字节形式以 AL 为隐含乘数，结果进 AX。字形式以 AX 为隐含乘数，结果进 DX:AX。","跨字加法先对低字 ADD、再对高字 ADC。跨字左移先对低字 SHL、再对高字 RCL，把低字移出的位送进高字。"]},{"title":"字符串输出与字符转换","bullets":["用 DOS INT 21H 的 09H 功能输出字符串时，DS:DX 指向字符串，文本以 $ 结束。AH 选择功能号。","把 ASCII 大写字母转小写前先判断字符是否在 A～Z 区间。命中后加 20H，再写回字节变量。"]}],"t4":[{"title":"端口和两种编址方式","bullets":["端口是 CPU 访问接口寄存器使用的地址。独立编址让端口占用单独的 I/O 地址空间，CPU 用 IN/OUT 访问。","统一编址把接口寄存器映射到存储器地址空间，CPU 用普通访存指令访问。怎样访问由系统设计决定。"]},{"title":"IN 和 OUT 的数据方向","bullets":["IN 从端口读入 AL 或 AX，OUT 把 AL 或 AX 写往端口。8 位立即数端口只覆盖 00H～FFH，大地址端口用 DX 指定。","执行 OUT 20H, AL 时，数据去往端口 20H。一个端口是否可读或可写由设备决定，同一地址读写时也可承担不同用途。"]},{"title":"接口寄存器和信息形式","bullets":["数据输入或输出寄存器承载实际数据。状态寄存器反馈就绪、忙和错误，控制寄存器接收启动及配置命令。","数字量用离散编码表达，模拟量连续变化，开关量通常表达开或关等两个状态。按寄存器功能分类与按信号形式分类是两个角度。"]},{"title":"程序控制、中断和 DMA","bullets":["程序控制包含无条件传送与查询传送。外设已确定就绪时可无条件传送，查询传送则先读状态，待就绪后由 CPU 搬运。","中断传送由外设发请求，由 CPU 的服务程序执行搬运。DMA 由控制器获总线授权并组织传送，常见芯片为 8237A。8259A 负责中断请求管理。"]}],"t5":[{"title":"中断来源与允许条件","bullets":["8086 的外部中断包括可屏蔽的 INTR 和不受 IF 屏蔽的 NMI。内部来源包括除法出错、单步和 INT 指令等。","INTR 有效、IF=1 且到达可响应的指令边界时，CPU 才受理。INT n 的类型码写在指令里，INTR 的类型码由外部硬件给出。","题列四项按 8086 优先顺序是除法出错、NMI、INTR、单步。除数为零和商溢出都可触发类型 0。"]},{"title":"向量表、断点与现场","bullets":["向量表从物理地址 00000H 开始，每项占 4 字节。类型码 n 对应地址 4×n，先存 IP 偏移，再存 CS 段值。","进入中断时，硬件保存 FLAGS 和返回 CS:IP。服务程序应按需另存会改动的寄存器，按相反顺序恢复，再用 IRET 恢复 IP、CS 和 FLAGS。"]},{"title":"8259A 中断仲裁","bullets":["IRR 记录请求，IMR 记录各路屏蔽位，位为 1 表示屏蔽，ISR 记录正在服务的级别，优先级分析器 PR 决定候选请求。","ICW1 启动初始化序列，OCW 配置运行行为。OCW1 可重复设置屏蔽。CPU 的 IF 与 8259A 的 IMR 要分别判断。"]},{"title":"8259A 优先级与特殊方式","bullets":["全嵌套的初始固定次序从 IR0 到 IR7 由高到低。正在服务时只放行更高优先级的可受理请求。","特殊全嵌套用于级联主片，使同一从片更高优先级的请求可经同一条主片 IR 线继续上报。特殊屏蔽可解除被屏蔽在服务级对其他未屏蔽级的拦截。","循环方式可使刚得到服务的通道降到最低，也可由软件指定最低通道。后续是否继续轮转取决于所用命令。"]},{"title":"级联、应答与结束中断","bullets":["一片 8259A 对应连续 8 个类型号。单级展开用 n 片时，外部请求入口数为 8n−(n−1)，因为每接一片从片都要占用主片一个输入。","CPU 中断应答时由 8259A 提供类型码。级联的特殊全嵌套方式应先处理从片的结束中断，再根据从片 ISR 确定主片何时结束。"]},{"title":"总线时序与握手","bullets":["8086 常规总线读写周期至少有 T1 到 T4。设备来不及响应时，依据 READY 在 T3 与 T4 之间插入所需的 TW。","时钟周期是计时单位，总线周期是一笔总线传送，指令周期是执行一条指令的过程。同步总线按共同的时钟推进，异步总线用请求及应答协调。"]}],"t6":[{"title":"三个端口与地址选择","bullets":["8255A 是可编程并行接口，具有 8 位 A、B 口以及可分为高低两组的 8 位 C 口。另有一个控制口地址。","A1、A0 的组合 00、01、10、11 分别选择 A、B、C、控制口。系统的实际端口地址由外部地址译码和布线决定。"]},{"title":"方式 0、1、2","bullets":["方式 0 提供普通输入输出，可连接开关或 LED。方式 1 为单向选通 I/O，借用 C 口引脚作握手和中断。","方式 2 仅限 A 口，允许选通双向传送。A 口用方式 2 时，B 口仍可独立使用方式 0 或 1。"]},{"title":"控制字的位分配","bullets":["方式设置字的 D7=1，D6、D5 选 A 组方式，D4 选 A 口方向，D3 选 C 口高四位方向，D2 选 B 组方式，D1 和 D0 分别选 B 口和 C 口低四位方向。","普通 I/O 的方向位 1 表示输入，0 表示输出。设置握手方式时，方向位只决定未被握手占用的 C 口引脚。"]},{"title":"C 口握手与中断","bullets":["方式 1 输出时，A 组使用 PC7 输出 /OBF、PC6 输入 /ACK、PC3 输出 INTR，B 组使用 PC1、PC2、PC0 传递对应信号。","C 口也可反映接口状态。方式 1、2 提供中断请求功能，是否能发出中断还取决于相应 INTE 的设置。"]},{"title":"初始化与应用场景","bullets":["先根据题设拆出方式和端口方向，再把控制字写入控制口。I/O 地址超过 FFH 时用 DX 指定端口，例如 203H。","并行传送可以同时搬运多位，线数较多，常用于短距离设备连接。实际速率还受时序、标准和布线限制。"]}],"t7":[{"title":"三个计数通道","bullets":["8253 和 8254 以 CLK 脉冲为计数单位，GATE 控制触发或计数，OUT 给出相应输出。固定输入频率时，同一计数机制可实现定时。","芯片选择码 00、01、10、11 对应计数器 0、1、2 和控制寄存器。具体 I/O 地址还要按题设和硬件译码确定。"]},{"title":"方式字与装数顺序","bullets":["方式字分为通道选择 D7～D6、读写格式 D5～D4、工作方式 D3～D1 和计数制 D0。D0=0 为二进制，D0=1 为 BCD。","读写格式可选择只写低字节、只写高字节或先低后高。需要两个字节时连续写同一计数器端口。"]},{"title":"方式 0、1、2、3 的输出","bullets":["方式 0 计满后 OUT 由低转高。方式 1 由 GATE 上升沿触发，OUT 初始为高，触发开始后维持低电平至计数结束。","方式 2 周期输出窄低脉冲。方式 3 输出方波，偶数初值高低各半，奇数初值高电平多一个 CLK 周期。"]},{"title":"计数初值与进制","bullets":["若已给 CLK 频率和所需方式 1 低脉冲宽度，或已给方式 3 完整周期，可按 N=fCLK×T 求初值。方式 3 题目给半周期时应先换成整周期。","十进制 4000 的 BCD 编码是 4000H，二进制编码是 0FA0H。16 位二进制零编码表示 65536，四位 BCD 零编码表示 10000。"]},{"title":"重编程与板级端口","bullets":["重写方式字会重新配置通道。只改计数初值何时生效取决于工作方式，例如方式 1 正在输出低脉冲时写新值，下一次触发才使用。","题目只给出片选范围时，还需核对通道地址。超过 FFH 的 I/O 端口用 DX 指定，写控制字和写初值要分清端口。"]}],"t8":[{"title":"8251A 的串并转换","bullets":["8251A 是可编程串行接口。CPU 一侧按并行方式读写，外部线路一侧按位传输，芯片完成转换。","8251A 可做同步或异步通信，由方式字决定。异步方式可以配置字符位数、校验、停止位及时钟倍率。"]},{"title":"同步与异步通信","bullets":["同步通信保持位时序同步，还要建立字符或数据块边界，例如用同步字符对齐。时钟可独立提供或由信号恢复。","异步通信每个字符用起始位重新定时，用停止位标识结束。相邻字符之间可留空闲，双方仍须匹配波特率与帧格式。"]},{"title":"波特率与比特率","bullets":["波特率表示每秒传输的符号数。比特率表示每秒传输的二进制位数。每符号编码 k 位时，比特率等于波特率乘 k。","异步传输要扣除起始、校验、停止位等开销才得到净载荷速率。9600 bit/s、每帧 10 位时，无空闲间隔最多约 960 字符每秒。"]},{"title":"TTL 与 RS-232C 电平","bullets":["TTL 采用正逻辑，高电平为 1、低电平为 0，实际接收按器件门限。RS-232C 数据线的负电压表示 1，正电压表示 0。","课程所列 RS-232C 发送端幅值为 5～15 V，接收端常以 ±3 V 判定，−3 V 到 +3 V 之间的区间不保证识别。TTL 与 RS-232C 之间需电平转换。"]}],"t9":[{"title":"DMA 与 CPU 的分工","bullets":["CPU 先配置传送地址、计数、方向和通道。DMA 控制器获总线授权后，由硬件组织外设与主存之间的批量传送。","DMA 借用总线，不需要 CPU 为每个数据执行搬运指令。正常总线交接不改变 CPU 的程序计数器和工作寄存器。"]},{"title":"通道申请与总线申请","bullets":["典型时序为 DREQ → HRQ → HLDA → DACK。外设用 DREQ 申请通道，8237A 以 DACK 回应。","8237A 用 HRQ 向 CPU 申请总线，CPU 释放总线后用 HLDA 确认。在 8086 最小模式的典型接法中，HRQ 接 HOLD。"]},{"title":"配置阶段与传送阶段","bullets":["编程阶段 CPU 使用 I/O 指令配置控制器，控制器作为 I/O 从设备。获得总线后控制器成为总线主控，协调地址和控制信号。","外设和主存的数据通过系统数据线交换，地址线用于定位，控制线用于协调读写。注意区分存储访问周期、总线周期与时钟周期。"]},{"title":"8237A 的通道与寄存器","bullets":["8237A 有四个可编程通道。各通道有独立的方式、基地址和基计数，命令、状态、请求和屏蔽寄存器属于控制器一级。","共用寄存器可以为各通道分配独立的控制位。共用屏蔽寄存器不妨碍逐路屏蔽。"]},{"title":"循环优先级与两级级联","bullets":["循环优先级下，刚获得服务的通道移到最低级，下一个通道获得更高优先级。","一片上级的四路各接一片下级时，两级共五片、最多 16 路外设通道。若只有两片级联，其中一级联入口要扣掉，剩七路外设入口。"]}],"t10":[{"title":"转换方向与分辨率","bullets":["A/D 将连续模拟信号量化成离散数字码，D/A 将数字码转换成相应的模拟量。n 位对应 2ⁿ 个可区分码。","按标称满量程范围 VFS 计算，理想步长为 VFS/2ⁿ。10 位有 1024 个码，零码到最高码之间有 1023 个步长。"]},{"title":"转换精度与理想传输关系","bullets":["分辨率描述理想量化台阶的大小。转换精度描述实际结果偏离理想结果的程度，受失调、增益和非线性误差影响。","理想单极性单位增益模型为 Vout=VREF×D/2ⁿ。全 1 码对应 VREF×(1−1/2ⁿ)。带增益或不同极性的电路按实际传输函数计算。"]},{"title":"逐次逼近与多路采样","bullets":["逐次逼近型 ADC 从最高位向最低位试探，用内部比较结果决定是否保留当前位。","多路模拟量共用 ADC 时，用模拟多路开关选择一路。切换后先等输入稳定，再采样和转换。"]},{"title":"码值、更新节拍与波形","bullets":["输入数字码决定当前幅值，更新间隔决定时间轴上的位置。等时间间隔依次输出 M 个码，周期为 M×Δt。","分辨率决定幅值台阶，转换或建立速度限制更新节拍。输出码改变过快时，模拟输出可能来不及稳定。"]},{"title":"DAC0832 三角波和梯形波","bullets":["三角波按码值逐级上升和下降，在 00H、FFH 两端换向。梯形波增加端点保持，延时期间 DAC 维持上次输出的码。","高端口地址用 DX，例如题设硬件选择的 208H。保留当前码 AL 和端口 DX，使用 CALL、PUSH 前要有可用的堆栈。硬件若采用双缓冲，更新要配合锁存控制。"]}]};
+
     "use strict";
 
 const bank = JSON.parse(document.getElementById("question-data").textContent);
@@ -1257,6 +1541,7 @@ const storageName = "computer-interfaces.practice.v1";
 const mount = document.getElementById("app");
 const roundTotal = document.getElementById("round-total");
 const topicNames = new Map(bank.topics.map(topic => [topic.id, topic.name]));
+const questionById = new Map(bank.questions.map(question => [question.id, question]));
 const gradeLabels = { mastered: "掌握", unsure: "不熟", wrong: "做错" };
 let storageWorks = true;
 let saved;
@@ -1269,7 +1554,11 @@ let practice = createPractice(bank, saved);
 let accountSync = null;
 let mode = practice.current()?.group.mode || "topic";
 const chosen = { topic: practice.list("topic")[0]?.key, type: practice.list("type")[0]?.key };
-if (practice.current()) chosen[mode] = practice.current().group.key;
+function rememberGroup(group) {
+  mode = group.mode;
+  chosen[mode] = group.key.startsWith("sample:") ? group.key.replace("sample:", "type:") : group.key;
+}
+if (practice.current()) rememberGroup(practice.current().group);
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -1318,6 +1607,219 @@ function backHome() {
   reframe();
 }
 
+function studyDialog(title, className = "", closeLabel = "关闭") {
+  const origin = document.activeElement;
+  const dialog = element("dialog", "study-dialog " + className);
+  const heading = element("h2", "", title);
+  heading.id = "study-dialog-title-" + (mount.querySelectorAll(".study-dialog").length + 1);
+  dialog.setAttribute("aria-labelledby", heading.id);
+  const header = element("header", "study-dialog-head");
+  const close = button("study-action", closeLabel, () => dialog.close());
+  header.append(heading, close);
+  const body = element("div", "study-dialog-body");
+  dialog.append(header, body);
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (origin?.isConnected) origin.focus({ preventScroll: true });
+  });
+  mount.append(dialog);
+  return { dialog, heading, body, close };
+}
+
+function chapterButton(items, chapterId) {
+  const ids = [...new Set(items.map(question => question.topic))];
+  if (!ids.length) ids.push(...topicNames.keys());
+  const control = button("study-action", "知识导读", () => showChapterGuide(ids, chapterId));
+  if (chapterId) control.setAttribute("aria-label", "知识导读：" + topicNames.get(chapterId));
+  return control;
+}
+
+function showChapterGuide(ids, chapterId) {
+  const { dialog, heading, body } = studyDialog("知识导读", "chapter-dialog");
+  const sidebar = element("nav", "chapter-sidebar");
+  sidebar.setAttribute("aria-label", "本章目录");
+  const select = element("select");
+  select.setAttribute("aria-label", "选择章节");
+  for (const id of ids) {
+    const option = element("option", "", topicNames.get(id));
+    option.value = id;
+    select.append(option);
+  }
+  const picker = element("label", "chapter-picker", "选择章节");
+  picker.append(select);
+  picker.hidden = ids.length < 2;
+  const contents = element("div", "chapter-contents");
+  sidebar.append(picker, element("p", "chapter-index-title", "本章目录"), contents);
+  const reader = element("div", "chapter-reader");
+  reader.tabIndex = 0;
+  reader.setAttribute("aria-label", "章节知识点");
+  body.append(sidebar, reader);
+
+  function renderChapter(id) {
+    heading.textContent = "知识导读 · " + topicNames.get(id);
+    contents.replaceChildren();
+    reader.replaceChildren();
+    const sections = chapterGuide[id] || [];
+    if (!sections.length) reader.append(element("p", "", "本章暂时没有知识导读。"));
+    const links = [];
+    sections.forEach(({ title, bullets }, index) => {
+      const section = element("section", "chapter-section");
+      const subtitle = element("h3", "", title);
+      subtitle.tabIndex = -1;
+      const list = element("ul");
+      for (const text of bullets) list.append(element("li", "", text));
+      section.append(subtitle, list);
+      reader.append(section);
+      const link = button("chapter-link", title, () => {
+        for (const item of links) item.removeAttribute("aria-current");
+        link.setAttribute("aria-current", "location");
+        reader.scrollTo({ top: section.offsetTop });
+        subtitle.focus({ preventScroll: true });
+      });
+      if (index === 0) link.setAttribute("aria-current", "location");
+      links.push(link);
+      contents.append(link);
+    });
+    reader.scrollTop = 0;
+  }
+
+  select.value = chapterId || ids[0];
+  select.addEventListener("change", () => renderChapter(select.value));
+  renderChapter(select.value);
+  dialog.showModal();
+}
+
+const recordTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+
+function recordSummary(record) {
+  const time = record.submittedAt === null ? "时间未记录" : recordTime.format(record.submittedAt);
+  return `第 ${record.number} 轮 · 已作答 ${record.answered} / ${record.questionIds.length} 题 · ${time}`;
+}
+
+function confirmRecordRemoval(record, afterRemove) {
+  const { dialog, body } = studyDialog("删除练习记录", "confirm-study-dialog", "取消");
+  const summary = element("p", "run-meta", recordSummary(record));
+  body.append(element("p", "", record.name), summary,
+    button("study-action danger-action", "确认删除", () => {
+      const isCurrent = practice.current()?.round.recordId === record.id;
+      const removed = practice.deleteRecord(record.id);
+      dialog.close();
+      if (!removed) return;
+      persist();
+      if (isCurrent) reframe();
+      afterRemove?.(isCurrent);
+    }));
+  dialog.showModal();
+}
+
+function answerReview(question, values, partial = false) {
+  const own = element("div", "own-answer");
+  own.append(element("strong", "", partial ? "你的作答 · 部分未填" : "你的作答"));
+  const response = values.some(value => value.trim())
+    ? values.length > 1 ? values.map((value, n) => `第 ${n + 1} 空：${value || "未作答"}`).join("\n") : values[0]
+    : "未作答";
+  own.append(document.createTextNode(response));
+  if (!question) return [own];
+  const solution = element("div", "solution");
+  solution.innerHTML = question.solutionHtml;
+  solution.querySelectorAll("[data-figure]").forEach(fillFigure);
+  return [own, solution];
+}
+
+function showHistory() {
+  const { dialog, heading, body, close } = studyDialog("练习记录", "history-dialog");
+  function afterRemove(isCurrent) {
+    if (isCurrent) showHistory();
+    else renderRecords();
+  }
+  function renderRecords() {
+    heading.textContent = "练习记录";
+    body.replaceChildren();
+    const history = practice.history();
+    if (!history.length) body.append(element("p", "history-empty", "提交练习后，记录会出现在这里。"));
+    for (const record of history) {
+      const card = element("article", "history-card");
+      const info = element("div");
+      info.append(element("h3", "", record.name), element("p", "run-meta", recordSummary(record)));
+      const controls = element("div", "study-actions");
+      const view = button("study-action", "查看作答", () => renderRecord(record));
+      view.setAttribute("aria-label", "查看作答：" + record.name + " 第 " + record.number + " 轮");
+      const remove = button("study-action danger-action", "删除", () => confirmRecordRemoval(record, afterRemove));
+      remove.setAttribute("aria-label", "删除记录：" + record.name + " 第 " + record.number + " 轮");
+      controls.append(view, remove);
+      card.append(info, controls);
+      body.append(card);
+    }
+    body.scrollTop = 0;
+    if (dialog.open) close.focus({ preventScroll: true });
+  }
+  function renderRecord(record) {
+    heading.textContent = record.name;
+    const back = button("study-action", "返回记录列表", renderRecords);
+    const remove = button("study-action danger-action", "删除本次练习记录", () => confirmRecordRemoval(record, afterRemove));
+    const controls = element("div", "study-actions");
+    controls.append(back, remove);
+    body.replaceChildren(controls, element("p", "run-meta", recordSummary(record)));
+    record.questionIds.forEach((id, index) => {
+      const question = questionById.get(id);
+      const card = element("article", "history-question");
+      card.append(element("h3", "", `第 ${index + 1} 题${question ? " · " + topicNames.get(question.topic) : ""}`));
+      if (question) {
+        const prompt = element("div", "prompt");
+        prompt.innerHTML = question.promptHtml;
+        card.append(prompt);
+      }
+      card.append(...answerReview(question, record.answers[id] || []));
+      body.append(card);
+    });
+    body.scrollTop = 0;
+    back.focus({ preventScroll: true });
+  }
+  renderRecords();
+  dialog.showModal();
+}
+
+function sampleControls(group) {
+  const form = element("form", "sample-form");
+  const key = "sample:" + group.name;
+  const savedSample = practice.savedRound(key);
+  if (savedSample && !savedSample.submitted) {
+    form.append(element("p", "run-meta", "抽题草稿 · " + savedSample.itemIds.length + " 题"));
+    form.append(button("primary", "继续抽题练习", () => {
+      if (practice.open(key)) {
+        persist();
+        reframe();
+      }
+    }));
+    return form;
+  }
+  const count = element("input", "sample-count");
+  count.type = "number";
+  count.min = "1";
+  count.max = String(group.items.length);
+  count.step = "1";
+  count.required = true;
+  count.value = String(Math.min(10, group.items.length));
+  const quantity = element("label", "sample-quantity", "抽题数量");
+  quantity.append(count);
+  const shuffle = element("input");
+  shuffle.type = "checkbox";
+  shuffle.checked = true;
+  const shuffleLabel = element("label", "sample-shuffle");
+  shuffleLabel.append(shuffle, document.createTextNode("打乱题目顺序"));
+  const start = element("button", "primary", "开始抽题练习");
+  start.type = "submit";
+  form.append(quantity, shuffleLabel, start);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (practice.startSample(group.key, count.valueAsNumber, shuffle.checked)) {
+      persist();
+      reframe();
+    }
+  });
+  return form;
+}
+
 function heroStat(value, label) {
   const block = element("div", "hero-stat");
   block.append(element("strong", "", value), element("span", "", label));
@@ -1332,6 +1834,7 @@ function showHome() {
   heading.append(title, element("p", "", "选择一组题练习，整组提交后查看答案。"));
   const numbers = element("div", "hero-numbers");
   numbers.append(heroStat(bank.questions.length, "道题"), heroStat(bank.topics.length, "个专项"));
+  heading.append(button("study-action hero-history", "练习记录", showHistory));
   hero.append(heading, numbers);
 
   const grid = element("div", "home-grid");
@@ -1367,6 +1870,7 @@ function showHome() {
       element("p", "selection-details",
         draft ? `第 ${draft.number} 轮 · ${draft.itemIds.length} 题` : counts.total ? `共 ${counts.total} 题` : "暂无待复习题"),
     );
+    selection.append(chapterButton(group.items));
     if (draft || counts.total) {
       selection.append(button("primary", draft ? "继续练习" : "开始练习", () => {
         if (practice.open(group.key)) {
@@ -1386,17 +1890,23 @@ function showHome() {
     const old = practice.savedRound(group.key);
     const label = old?.submitted ? "查看上次答案" : old ? "继续练习" : "开始练习";
     const count = old ? `第 ${old.number} 轮 · ${group.items.length} 题` : `共 ${group.items.length} 题`;
-    selection.replaceChildren(
-      element("h2", "", "本组练习"),
-      element("p", "selection-title", group.name),
-      element("p", "selection-details", count),
+    const controls = element("div", "selection-actions");
+    controls.append(
+      chapterButton(group.items),
       button("primary", label, () => {
         practice.open(group.key);
         persist();
         reframe();
       }),
-      storageWarning(),
     );
+    selection.replaceChildren(
+      element("h2", "", "本组练习"),
+      element("p", "selection-title", group.name),
+      element("p", "selection-details", count),
+      controls,
+    );
+    if (mode === "type") selection.append(sampleControls(group));
+    selection.append(storageWarning());
   }
   for (const group of practice.list(mode)) {
     const label = element("label", "choice");
@@ -1435,7 +1945,19 @@ function showRun({ group, round }) {
   const title = element("h1", "", group.name);
   title.tabIndex = -1;
   const status = round.submitted ? "已提交，可以核对答案" : "整组作答后统一提交";
-  header.append(button("back", "返回选题", backHome), title,
+  const headerActions = element("div", "study-actions run-header-actions");
+  headerActions.append(
+    button("back", "返回选题", backHome),
+    chapterButton(group.items),
+    button("study-action", "练习记录", showHistory),
+  );
+  if (round.submitted && round.recordId) {
+    const record = practice.history().find(item => item.id === round.recordId);
+    if (record) {
+      headerActions.append(button("study-action danger-action", "删除本次练习记录", () => confirmRecordRemoval(record)));
+    }
+  }
+  header.append(headerActions, title,
     element("p", "run-meta", `第 ${round.number} 轮 · ${group.items.length} 题 · ${status}`));
 
   const grid = element("div", "run-grid");
@@ -1539,21 +2061,17 @@ function showRun({ group, round }) {
     const topic = topicNames.get(question.topic);
     const descriptor = group.mode === "type" ? topic : group.mode === "review" ? `${topic} · ${question.type}` : question.type;
     title.append(element("span", "number", display + "."), element("span", "question-meta", descriptor));
+    if (group.mode !== "topic") {
+      const guide = chapterButton([question], question.topic);
+      guide.classList.add("question-guide");
+      title.append(guide);
+    }
     const prompt = element("div", "prompt");
     prompt.innerHTML = question.promptHtml;
     card.append(title, prompt);
     const values = round.answers[id] || [];
     if (round.submitted) {
-      const own = element("div", "own-answer");
-      const label = practice.mark(id) === "partial" ? "你的作答 · 部分未填" : "你的作答";
-      own.append(element("strong", "", label));
-      const response = values.some(value => value.trim())
-        ? values.length > 1 ? values.map((value, n) => `第 ${n + 1} 空：${value || "未作答"}`).join("\n") : values[0]
-        : "未作答";
-      own.append(document.createTextNode(response));
-      const solution = element("div", "solution");
-      solution.innerHTML = question.solutionHtml;
-      solution.querySelectorAll("[data-figure]").forEach(fillFigure);
+      const review = answerReview(question, values, practice.mark(id) === "partial");
       const ratings = element("div", "grade-actions");
       ratings.setAttribute("role", "group");
       ratings.setAttribute("aria-label", "标记掌握程度");
@@ -1578,7 +2096,7 @@ function showRun({ group, round }) {
         controls.set(grade, control);
         ratings.append(control);
       }
-      card.append(own, solution, ratings);
+      card.append(...review, ratings);
     } else {
       const fields = element("div", practice.slots(question) > 1 ? "answer-inputs multi" : "answer-inputs");
       for (let slot = 0; slot < practice.slots(question); slot++) {
@@ -1690,10 +2208,7 @@ if (location.protocol === "https:" && location.hostname === accountConfig.hostna
     apply(snapshot) {
       practice = createPractice(bank, snapshot);
       const active = practice.current();
-      if (active) {
-        mode = active.group.mode;
-        chosen[mode] = active.group.key;
-      }
+      if (active) rememberGroup(active.group);
       reframe();
     },
     setStatus: ui.setStatus,
