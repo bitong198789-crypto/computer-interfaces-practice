@@ -97,12 +97,25 @@ progress::-moz-progress-bar { background: #287d6b; }
 .question-links { margin: 14px 0 7px; }
 .question-links summary { color: var(--muted); cursor: pointer; font-size: 14px; font-weight: 700; margin-bottom: 9px; }
 .number-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; max-height: min(44vh, 385px); overflow-y: auto; padding: 3px; }
+.question-index, .answer-card-swatch {
+  background: #f6f9f8; border: 1px solid var(--line); color: var(--ink);
+}
 .question-index {
   display: grid; place-items: center; font-size: 13px; aspect-ratio: 1;
-  background: #f6f9f8; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); text-decoration: none;
+  border-radius: 6px; text-decoration: none;
 }
-.question-index.answered { background: #d9f0e4; border-color: #78b6a1; color: #095d4d; font-weight: 750; }
-.question-index.partial { background: #fff3db; border-color: #dbb871; color: #70480d; }
+.question-index.answered, .answer-card-swatch.answered {
+  background: #d9f0e4; border-color: #78b6a1; color: #095d4d; font-weight: 750;
+}
+.question-index.partial, .answer-card-swatch.partial {
+  background: #d9f0e4; border-color: #78b6a1; border-style: dashed; color: #095d4d;
+}
+.answer-card-legend {
+  display: flex; flex-wrap: wrap; gap: 5px 10px; margin: 9px 3px 0; padding: 0;
+  list-style: none; color: var(--muted); font-size: 12px;
+}
+.answer-card-legend li { display: flex; align-items: center; gap: 4px; }
+.answer-card-swatch { width: 11px; height: 11px; flex: none; border-radius: 3px; }
 .question-index:hover { outline: 1px solid var(--teal); }
 .dock { margin-top: 15px; }
 .repeat-actions { display: grid; gap: 8px; }
@@ -190,8 +203,14 @@ th { background: var(--mint); }
 .filter-button[aria-pressed="true"], .grade-button[aria-pressed="true"] {
   background: var(--mint); border-color: #78b6a1; color: var(--teal-dark);
 }
-.grade-button[data-grade="unsure"][aria-pressed="true"] { background: #fff3db; border-color: #dbb871; color: #70480d; }
-.grade-button[data-grade="wrong"][aria-pressed="true"] { background: #fbeeea; border-color: #d09986; color: #843e2d; }
+.grade-button[data-grade="unsure"][aria-pressed="true"],
+.question-index[data-grade="unsure"], .answer-card-swatch.unsure {
+  background: #fff3db; border-color: #dbb871; color: #70480d;
+}
+.grade-button[data-grade="wrong"][aria-pressed="true"],
+.question-index[data-grade="wrong"], .answer-card-swatch.wrong {
+  background: #fbeeea; border-color: #d09986; color: #843e2d;
+}
 .grade-actions {
   display: flex; align-items: center; flex-wrap: wrap; gap: 7px;
   margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line);
@@ -2549,7 +2568,19 @@ function showRun({ group, round }) {
   const details = element("details", "question-links");
   details.open = true;
   const links = element("div", "number-grid");
-  details.append(element("summary", "", "跳到题目"), links);
+  const answerStatuses = { unanswered: "未作答", answered: "已作答", partial: "部分作答" };
+  const legend = element("ul", "answer-card-legend");
+  legend.setAttribute("aria-label", "答题卡颜色图例");
+  for (const [state, label] of Object.entries({
+    ...answerStatuses, unsure: gradeLabels.unsure, wrong: gradeLabels.wrong,
+  })) {
+    const item = element("li");
+    const swatch = element("span", "answer-card-swatch " + state);
+    swatch.setAttribute("aria-hidden", "true");
+    item.append(swatch, label);
+    legend.append(item);
+  }
+  details.append(element("summary", "", "跳到题目"), links, legend);
   const questions = element("section", "questions");
   questions.setAttribute("aria-label", round.submitted ? "作答与参考答案" : "本组题目");
   const buttons = new Map();
@@ -2612,9 +2643,10 @@ function showRun({ group, round }) {
   function markButton(id, index) {
     const outcome = practice.mark(id);
     const link = buttons.get(id);
-    const description = { answered: "已作答", partial: "部分作答", unanswered: "未作答" }[outcome];
+    const description = answerStatuses[outcome];
+    const grade = practice.grade(id);
     link.className = "question-index " + outcome;
-    const grade = round.submitted ? practice.grade(id) : null;
+    link.dataset.grade = grade || "";
     const status = grade ? `${description}，${gradeLabels[grade]}` : description;
     link.setAttribute("aria-label", `第 ${index + 1} 题，${status}`);
     link.title = status;
