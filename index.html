@@ -352,23 +352,18 @@ body:has(.study-dialog[open]) { overflow: hidden; }
 .chapter-section h3 { margin: 0 0 10px; line-height: 1.45; }
 .chapter-section ul { margin: 0; padding-inline-start: 20px; line-height: 1.65; }
 .chapter-section li + li { margin-top: 9px; }
+.history-page { margin-bottom: 46px; }
+.history-page-body { display: grid; gap: 12px; }
+.history-card, .history-question { padding: clamp(12px, 3vw, 20px); }
 .history-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 15px 0;
-  border-bottom: 1px solid var(--line);
 }
-.history-card h3, .history-question h3 { margin: 0; font-size: 17px; }
-.history-question {
-  margin-top: 17px;
-  padding: 15px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.history-question h3 { margin-bottom: 8px; }
+.history-card h2, .history-question h2 { margin: 0; font-size: 17px; }
+.history-page-body > .history-empty { padding: 16px; margin: 0; }
 .history-empty { color: var(--muted); }
 .confirm-study-dialog { width: min(440px, calc(100vw - 30px)); }
 .confirm-study-dialog .danger-action { margin-top: 13px; }
@@ -804,7 +799,6 @@ body:has(.study-dialog[open]) { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 .history-question .question-head { margin-bottom: 10px; }
-.history-question .question-head h3 { margin: 0; }
 .solution .answer-highlight {
   color: #352800;
   background: #ffeca0;
@@ -1925,6 +1919,7 @@ try {
 let practice = createPractice(bank, saved);
 let accountSync = null;
 let mode = practice.current()?.group.mode || "topic";
+let historyView = null;
 const chosen = { topic: practice.list("topic")[0]?.key, type: practice.list("type")[0]?.key };
 function rememberGroup(group) {
   mode = group.mode;
@@ -1974,6 +1969,7 @@ function reframe() {
 }
 
 function backHome() {
+  historyView = null;
   practice.close();
   persist();
   reframe();
@@ -2128,6 +2124,7 @@ function recordSummary(record) {
 
 function launchSet(ids, name, shuffle) {
   if (practice.startSet(ids, name, shuffle)) {
+    historyView = null;
     rememberGroup(practice.current().group);
     persist();
     reframe();
@@ -2199,8 +2196,8 @@ function confirmRecordRemoval(record, afterRemove) {
       dialog.close();
       if (!removed) return;
       persist();
-      if (isCurrent) reframe();
-      afterRemove?.(isCurrent);
+      if (afterRemove) afterRemove();
+      else if (isCurrent) reframe();
     }));
   dialog.showModal();
 }
@@ -2299,66 +2296,49 @@ function answerReview(question, values, partial = false) {
 }
 
 function showHistory() {
-  const { dialog, heading, body, close } = studyDialog("练习记录", "history-dialog");
-  function afterRemove(isCurrent) {
-    if (isCurrent) showHistory();
-    else renderRecords();
+  historyView = { groupKey: practice.current()?.group.key, scrollY: window.scrollY, recordId: null };
+  reframe();
+}
+
+function leaveHistory() {
+  const scrollY = historyView.groupKey === practice.current()?.group.key ? historyView.scrollY : 0;
+  historyView = null;
+  render();
+  window.scrollTo(0, scrollY);
+  mount.querySelector(".history-entry")?.focus({ preventScroll: true });
+}
+
+function showHistoryPage(current) {
+  const records = practice.history();
+  const selected = records.find(record => record.id === historyView.recordId);
+  const page = element("section", "history-page");
+  const header = element("header", "run-header");
+  const headerActions = element("div", "study-actions run-header-actions");
+  const heading = element("h1", "", selected ? selected.name : "练习记录");
+  heading.tabIndex = -1;
+  const body = element("div", "history-page-body");
+  headerActions.append(button("back", current ? "返回练习" : "返回选题", leaveHistory));
+  header.append(headerActions, heading);
+  page.append(header, body);
+  mount.append(page);
+
+  function changeRecord(id = null) {
+    historyView.recordId = id;
+    reframe();
   }
-  function renderRecords() {
-    heading.textContent = "练习记录";
-    body.replaceChildren();
-    const history = [...practice.drafts(), ...practice.history()].sort((a,b) =>
-      (b.startedAt || b.submittedAt || 0) - (a.startedAt || a.submittedAt || 0));
-    if (!history.length) body.append(element("p", "history-empty", "开始练习后，可在这里继续作答或回看已交卷的记录。"));
-    for (const record of history) {
-      const card = element("article", "history-card");
-      const info = element("div");
-      const title = element("h3", "", record.name);
-      title.append(element("span", "record-state", record.draft ? "进行中" : "已交卷"));
-      info.append(title, element("p", "run-meta", recordSummary(record)));
-      const controls = element("div", "study-actions");
-      if (record.draft) {
-        controls.append(button("primary", "继续作答", () => {
-          if (!practice.open(record.key)) return;
-          rememberGroup(practice.current().group);
-          persist();
-          reframe();
-        }));
-      } else {
-        const view = button("primary", "查看答案", () => renderRecord(record));
-        const repeat = button("study-action", "重练", () => {
-          const options = studyDialog("选择重练顺序", "confirm-study-dialog", "取消");
-          const actions = element("div", "study-actions");
-          actions.append(button("study-action", "按原顺序重练", () => launchSet(record.questionIds, record.name, false)),
-            button("study-action", "打乱顺序重练", () => launchSet(record.questionIds, record.name, true)));
-          options.body.append(element("p", "", record.name), actions);
-          options.dialog.showModal();
-        });
-        controls.append(view);
-        if (record.questionIds.some(id => questionById.has(id))) controls.append(repeat);
-      }
-      const remove = button("study-action danger-action", "删除", () => confirmRecordRemoval(record, afterRemove));
-      remove.setAttribute("aria-label", "删除记录：" + record.name + " 第 " + record.number + " 轮");
-      controls.append(remove);
-      card.append(info, controls);
-      body.append(card);
-    }
-    body.scrollTop = 0;
-    if (dialog.open) close.focus({ preventScroll: true });
-  }
-  function renderRecord(record) {
-    heading.textContent = record.name;
-    const back = button("study-action", "返回记录列表", renderRecords);
-    const remove = button("study-action danger-action", "删除本次练习记录", () => confirmRecordRemoval(record, afterRemove));
-    const controls = element("div", "study-actions");
-    controls.append(back, remove);
-    body.replaceChildren(controls, element("p", "run-meta", recordSummary(record)));
-    record.questionIds.forEach((id, index) => {
+
+  if (selected) {
+    headerActions.append(
+      button("study-action", "返回记录列表", () => changeRecord()),
+      button("study-action danger-action", "删除本次练习记录", () => confirmRecordRemoval(selected, changeRecord)),
+    );
+    header.append(element("p", "run-meta", recordSummary(selected)));
+    selected.questionIds.forEach((id, index) => {
       const question = questionById.get(id);
-      const card = element("article", "history-question");
+      const card = element("article", "panel history-question");
       const head = element("div", "question-head");
       const topic = question ? topicNames.get(question.topic) : "已移出题库";
-      head.append(element("h3", "", "第 " + (index + 1) + " 题 · " + topic));
+      head.append(element("h2", "", "第 " + (index + 1) + " 题 · " + topic));
       if (question) head.append(questionSource(question));
       card.append(head);
       if (question) {
@@ -2366,14 +2346,49 @@ function showHistory() {
         prompt.innerHTML = question.promptHtml;
         card.append(prompt);
       }
-      card.append(...answerReview(question, record.answers[id] || []));
+      card.append(...answerReview(question, selected.answers[id] || []));
       body.append(card);
     });
-    body.scrollTop = 0;
-    back.focus({ preventScroll: true });
+    return;
   }
-  renderRecords();
-  dialog.showModal();
+
+  const history = [...practice.drafts(), ...records].sort((a,b) =>
+    (b.startedAt || b.submittedAt || 0) - (a.startedAt || a.submittedAt || 0));
+  if (!history.length) body.append(element("p", "panel history-empty", "开始练习后，可在这里继续作答或回看已交卷的记录。"));
+  for (const record of history) {
+    const card = element("article", "panel history-card");
+    const info = element("div");
+    const title = element("h2", "", record.name);
+    title.append(element("span", "record-state", record.draft ? "进行中" : "已交卷"));
+    info.append(title, element("p", "run-meta", recordSummary(record)));
+    const controls = element("div", "study-actions");
+    if (record.draft) {
+      controls.append(button("primary", "继续作答", () => {
+        if (!practice.open(record.key)) return;
+        historyView = null;
+        rememberGroup(practice.current().group);
+        persist();
+        reframe();
+      }));
+    } else {
+      controls.append(button("primary", "查看答案", () => changeRecord(record.id)));
+      if (record.questionIds.some(id => questionById.has(id))) {
+        controls.append(button("study-action", "重练", () => {
+          const options = studyDialog("选择重练顺序", "confirm-study-dialog", "取消");
+          const actions = element("div", "study-actions");
+          actions.append(button("study-action", "按原顺序重练", () => launchSet(record.questionIds, record.name, false)),
+            button("study-action", "打乱顺序重练", () => launchSet(record.questionIds, record.name, true)));
+          options.body.append(element("p", "", record.name), actions);
+          options.dialog.showModal();
+        }));
+      }
+    }
+    const remove = button("study-action danger-action", "删除", () => confirmRecordRemoval(record, changeRecord));
+    remove.setAttribute("aria-label", "删除记录：" + record.name + " 第 " + record.number + " 轮");
+    controls.append(remove);
+    card.append(info, controls);
+    body.append(card);
+  }
 }
 
 function sampleControls(group) {
@@ -2448,7 +2463,7 @@ function showHome() {
     control.setAttribute("aria-pressed", String(mode === id));
     modes.append(control);
   }
-  modes.append(button("", "练习记录", showHistory));
+  modes.append(button("history-entry", "练习记录", showHistory));
   if (mode === "topic") {
     grid.classList.add("chapter-home");
     const cards = element("div", "chapter-cards");
@@ -2552,7 +2567,7 @@ function showRun({ group, round }) {
   headerActions.append(
     button("back", "返回选题", backHome),
     chapterButton(group.items),
-    button("study-action", "练习记录", showHistory),
+    button("study-action history-entry", "练习记录", showHistory),
   );
   if (round.submitted && round.recordId) {
     const record = practice.history().find(item => item.id === round.recordId);
@@ -2788,7 +2803,8 @@ function render() {
   mount.replaceChildren();
   roundTotal.textContent = `已交卷 ${practice.snapshot().completed} 轮`;
   const current = practice.current();
-  if (current) showRun(current);
+  if (historyView) showHistoryPage(current);
+  else if (current) showRun(current);
   else showHome();
 }
 
