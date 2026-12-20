@@ -363,6 +363,7 @@ body:has(.study-dialog[open]) { overflow: hidden; }
   gap: 12px;
 }
 .history-card h2, .history-question h2 { margin: 0; font-size: 17px; }
+.history-question { scroll-margin-top: 14px; }
 .history-page-body > .history-empty { padding: 16px; margin: 0; }
 .history-empty { color: var(--muted); }
 .confirm-study-dialog { width: min(440px, calc(100vw - 30px)); }
@@ -1051,10 +1052,11 @@ function createPractice(bank, saved) {
     mark,
     progress,
     grade: id => grades.get(id) ?? null,
-    setGrade(id, value) {
-      if (!rounds[active]?.submitted || !allowedGrades.has(value) || !activeItems().some(item => item.id === id)) {
-        return false;
-      }
+    setGrade(id, value, recordId) {
+      const belongs = recordId === undefined
+        ? rounds[active]?.submitted && activeItems().some(item => item.id === id)
+        : records.get(recordId)?.questionIds.includes(id);
+      if (!belongs || !allowedGrades.has(value) || !questionsById.has(id)) return false;
       grades.set(id, value);
       return true;
     },
@@ -2295,6 +2297,82 @@ function answerReview(question, values, partial = false) {
   return [own, solution];
 }
 
+const answerStatuses = { unanswered: "未作答", answered: "已作答" };
+
+function answerCard(title, total) {
+  const navigator = element("aside", "panel navigator");
+  const stat = element("p", "progress-line");
+  stat.setAttribute("aria-live", "polite");
+  const progress = element("progress");
+  progress.max = total;
+  progress.setAttribute("aria-label", "作答进度");
+  navigator.append(element("h2", "", title), stat, progress);
+
+  const details = element("details", "question-links");
+  details.open = true;
+  const links = element("div", "number-grid");
+  const legend = element("ul", "answer-card-legend");
+  legend.setAttribute("aria-label", "答题卡颜色图例");
+  for (const [state, label] of Object.entries({ ...answerStatuses, ...gradeLabels })) {
+    const item = element("li");
+    const swatch = element("span", "answer-card-swatch " + state);
+    swatch.setAttribute("aria-hidden", "true");
+    item.append(swatch, label);
+    legend.append(item);
+  }
+  details.append(element("summary", "", "跳到题目"), links, legend);
+  return { navigator, stat, progress, details, links };
+}
+
+function focusQuestion(card) {
+  card.scrollIntoView({ block: "start" });
+  card.focus({ preventScroll: true });
+}
+
+function questionJump(card, index) {
+  const link = element("a", "question-index", index + 1);
+  link.href = "#" + card.id;
+  link.addEventListener("click", event => {
+    event.preventDefault();
+    focusQuestion(card);
+  });
+  return link;
+}
+
+function updateQuestionIndex(link, index, id, answered) {
+  const outcome = answered ? "answered" : "unanswered";
+  const grade = practice.grade(id);
+  const mark = questionById.has(id) ? gradeLabels[grade] : "已移出题库";
+  const status = [answerStatuses[outcome], mark].filter(Boolean).join("，");
+  link.className = "question-index " + outcome;
+  link.dataset.grade = grade || "";
+  link.setAttribute("aria-label", `第 ${index + 1} 题，${status}`);
+  link.title = status;
+}
+
+function gradeControls(id, onChange, recordId) {
+  const ratings = element("div", "grade-actions");
+  ratings.setAttribute("role", "group");
+  ratings.setAttribute("aria-label", "标记掌握程度");
+  const controls = Object.entries(gradeLabels).map(([grade, label]) => {
+    const control = button("grade-button", label, () => {
+      if (!practice.setGrade(id, grade, recordId)) return;
+      persist();
+      update();
+      onChange();
+    });
+    control.dataset.grade = grade;
+    return control;
+  });
+  function update() {
+    const grade = practice.grade(id);
+    for (const control of controls) control.setAttribute("aria-pressed", String(control.dataset.grade === grade));
+  }
+  ratings.append(element("span", "grade-label", "标记掌握程度"), ...controls);
+  update();
+  return ratings;
+}
+
 function showHistory() {
   historyView = { groupKey: practice.current()?.group.key, scrollY: window.scrollY, recordId: null };
   reframe();
@@ -2319,7 +2397,7 @@ function showHistoryPage(current) {
   const body = element("div", "history-page-body");
   headerActions.append(button("back", current ? "返回练习" : "返回选题", leaveHistory));
   header.append(headerActions, heading);
-  page.append(header, body);
+  page.append(header);
   mount.append(page);
 
   function changeRecord(id = null) {
@@ -2333,9 +2411,19 @@ function showHistoryPage(current) {
       button("study-action danger-action", "删除本次练习记录", () => confirmRecordRemoval(selected, changeRecord)),
     );
     header.append(element("p", "run-meta", recordSummary(selected)));
+    const grid = element("div", "run-grid");
+    const { navigator, stat, progress, details, links } = answerCard("答题卡", selected.questionIds.length);
+    stat.textContent = `已作答 ${selected.answered} / ${selected.questionIds.length} 题`;
+    progress.value = selected.answered;
+    navigator.append(details, storageWarning());
+    body.classList.add("questions");
+    grid.append(navigator, body);
+    page.append(grid);
     selected.questionIds.forEach((id, index) => {
       const question = questionById.get(id);
       const card = element("article", "panel history-question");
+      card.id = "history-question-" + (index + 1);
+      card.tabIndex = -1;
       const head = element("div", "question-head");
       const topic = question ? topicNames.get(question.topic) : "已移出题库";
       head.append(element("h2", "", "第 " + (index + 1) + " 题 · " + topic));
@@ -2346,12 +2434,20 @@ function showHistoryPage(current) {
         prompt.innerHTML = question.promptHtml;
         card.append(prompt);
       }
-      card.append(...answerReview(question, selected.answers[id] || []));
+      const values = selected.answers[id] || [];
+      const answered = values.some(value => value.trim());
+      const jump = questionJump(card, index);
+      const updateMark = () => updateQuestionIndex(jump, index, id, answered);
+      updateMark();
+      links.append(jump);
+      card.append(...answerReview(question, values));
+      if (question) card.append(gradeControls(id, updateMark, selected.id));
       body.append(card);
     });
     return;
   }
 
+  page.append(body);
   const history = [...practice.drafts(), ...records].sort((a,b) =>
     (b.startedAt || b.submittedAt || 0) - (a.startedAt || a.submittedAt || 0));
   if (!history.length) body.append(element("p", "panel history-empty", "开始练习后，可在这里继续作答或回看已交卷的记录。"));
@@ -2579,29 +2675,8 @@ function showRun({ group, round }) {
     element("p", "run-meta", `第 ${round.number} 轮 · ${group.items.length} 题 · ${status}`));
 
   const grid = element("div", "run-grid");
-  const navigator = element("aside", "panel navigator");
-  const stat = element("p", "progress-line");
-  stat.setAttribute("aria-live", "polite");
-  const progress = element("progress");
-  progress.max = group.items.length;
-  progress.setAttribute("aria-label", "作答进度");
+  const { navigator, stat, progress, details, links } = answerCard("本轮进度", group.items.length);
   const dock = element("div", "dock");
-  const details = element("details", "question-links");
-  details.open = true;
-  const links = element("div", "number-grid");
-  const answerStatuses = { unanswered: "未作答", answered: "已作答" };
-  const legend = element("ul", "answer-card-legend");
-  legend.setAttribute("aria-label", "答题卡颜色图例");
-  for (const [state, label] of Object.entries({
-    ...answerStatuses, mastered: gradeLabels.mastered, unsure: gradeLabels.unsure, wrong: gradeLabels.wrong,
-  })) {
-    const item = element("li");
-    const swatch = element("span", "answer-card-swatch " + state);
-    swatch.setAttribute("aria-hidden", "true");
-    item.append(swatch, label);
-    legend.append(item);
-  }
-  details.append(element("summary", "", "跳到题目"), links, legend);
   const questions = element("section", "questions");
   questions.setAttribute("aria-label", round.submitted ? "作答与参考答案" : "本组题目");
   const buttons = new Map();
@@ -2616,12 +2691,6 @@ function showRun({ group, round }) {
   emptyResult.hidden = true;
   let selectedFilter = "all";
   let lastUnanswered = -1;
-
-  function focusQuestion(id) {
-    const card = cards.get(id);
-    card.scrollIntoView({ block: "start" });
-    card.focus({ preventScroll: true });
-  }
 
   function updateFilters() {
     const counts = { all: group.items.length, unanswered: 0, pending: 0 };
@@ -2647,7 +2716,7 @@ function showRun({ group, round }) {
   const unansweredJump = round.submitted ? null : button("primary secondary", "", () => {
     const next = group.items.findIndex(({ id }, index) => index > lastUnanswered && practice.mark(id) === "unanswered");
     lastUnanswered = next >= 0 ? next : group.items.findIndex(({ id }) => practice.mark(id) === "unanswered");
-    if (lastUnanswered >= 0) focusQuestion(group.items[lastUnanswered].id);
+    if (lastUnanswered >= 0) focusQuestion(cards.get(group.items[lastUnanswered].id));
   });
 
   if (round.submitted) {
@@ -2662,15 +2731,7 @@ function showRun({ group, round }) {
   }
 
   function markButton(id, index) {
-    const outcome = practice.mark(id) === "unanswered" ? "unanswered" : "answered";
-    const link = buttons.get(id);
-    const description = answerStatuses[outcome];
-    const grade = practice.grade(id);
-    link.className = "question-index " + outcome;
-    link.dataset.grade = grade || "";
-    const status = grade ? `${description}，${gradeLabels[grade]}` : description;
-    link.setAttribute("aria-label", `第 ${index + 1} 题，${status}`);
-    link.title = status;
+    updateQuestionIndex(buttons.get(id), index, id, practice.mark(id) !== "unanswered");
   }
   function updateProgress() {
     const result = practice.progress();
@@ -2701,30 +2762,16 @@ function showRun({ group, round }) {
     const values = round.answers[id] || [];
     if (round.submitted) {
       const review = answerReview(question, values, practice.mark(id) === "partial");
-      const ratings = element("div", "grade-actions");
-      ratings.setAttribute("role", "group");
-      ratings.setAttribute("aria-label", "标记掌握程度");
-      ratings.append(element("span", "grade-label", "标记掌握程度"));
-      const controls = new Map();
-      for (const [grade, label] of Object.entries(gradeLabels)) {
-        const control = button("grade-button", label, () => {
-          if (!practice.setGrade(id, grade)) return;
-          persist();
-          for (const [key, item] of controls) item.setAttribute("aria-pressed", String(key === practice.grade(id)));
-          markButton(id, index);
-          updateFilters();
-          if (card.hidden) {
-            const visible = group.items.slice(index + 1).find(item => !cards.get(item.id).hidden)
-              || group.items.find(item => !cards.get(item.id).hidden);
-            const target = visible ? cards.get(visible.id) : filterButtons.get(selectedFilter);
-            target?.focus({ preventScroll: true });
-          }
-        });
-        control.dataset.grade = grade;
-        control.setAttribute("aria-pressed", String(grade === practice.grade(id)));
-        controls.set(grade, control);
-        ratings.append(control);
-      }
+      const ratings = gradeControls(id, () => {
+        markButton(id, index);
+        updateFilters();
+        if (card.hidden) {
+          const visible = group.items.slice(index + 1).find(item => !cards.get(item.id).hidden)
+            || group.items.find(item => !cards.get(item.id).hidden);
+          const target = visible ? cards.get(visible.id) : filterButtons.get(selectedFilter);
+          target?.focus({ preventScroll: true });
+        }
+      });
       card.append(...review, ratings);
     } else {
       const fields = element("div", practice.slots(question) > 1 ? "answer-inputs multi" : "answer-inputs");
@@ -2750,12 +2797,7 @@ function showRun({ group, round }) {
     }
     cards.set(id, card);
     questions.append(card);
-    const jump = element("a", "question-index", display);
-    jump.href = "#" + card.id;
-    jump.addEventListener("click", event => {
-      event.preventDefault();
-      focusQuestion(id);
-    });
+    const jump = questionJump(card, index);
     buttons.set(id, jump);
     markButton(id, index);
     links.append(jump);
@@ -2787,7 +2829,6 @@ function showRun({ group, round }) {
     );
     dock.append(actions, element("p", "dock-note", "空着的题会标为未作答。"));
   }
-  navigator.append(element("h2", "", "本轮进度"), stat, progress);
   if (round.submitted) {
     navigator.append(filters);
     questions.append(emptyResult);
