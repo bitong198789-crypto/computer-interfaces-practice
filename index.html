@@ -273,7 +273,7 @@ th { background: var(--mint); }
 .sample-form .run-meta { margin: 0; }
 .sample-quantity, .sample-shuffle { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .sample-quantity { justify-content: space-between; }
-.sample-count, .chapter-picker select {
+.sample-count, .sample-type, .review-type-select, .chapter-picker select {
   border: 1px solid #b8ccc5;
   border-radius: 8px;
   padding: 7px 9px;
@@ -282,6 +282,8 @@ th { background: var(--mint); }
   font: inherit;
 }
 .sample-count { width: 84px; }
+.history-repeat-button { margin-top: 12px; }
+.review-type-filter { color: var(--muted); }
 .sample-shuffle input { accent-color: var(--teal); }
 
 .study-dialog {
@@ -917,6 +919,11 @@ function createPractice(bank, saved) {
     return shuffled;
   }
 
+  function sampleItems(items, count) {
+    const selected = new Set(shuffle(items.map(item => item.id)).slice(0, count));
+    return items.filter(item => selected.has(item.id));
+  }
+
   function shuffledOrder(items, previousOrder) {
     const original = items.map(question => question.id);
     if (original.length < 2) return [];
@@ -1078,10 +1085,11 @@ function createPractice(bank, saved) {
       active = key;
       return true;
     },
-    startSet(ids, name, shuffleOrder) {
-      const wanted = new Set(ids);
-      const items = bank.questions.filter(q => wanted.has(q.id));
-      if (!items.length) return false;
+    startSet(ids, name, shuffleOrder, count) {
+      const available = [...new Set(ids)].map(id => questionsById.get(id)).filter(Boolean);
+      if (!available.length) return false;
+      if (count !== undefined && (!validNumber(count) || count > available.length)) return false;
+      const items = count === undefined ? available : sampleItems(available, count);
       const key = "set:" + (globalThis.crypto?.randomUUID?.() || [Date.now(), Math.random()].join("-"));
       const canonical = items.map(q => q.id);
       const order = shuffleOrder ? shuffledOrder(items, ids) : [];
@@ -1113,8 +1121,7 @@ function createPractice(bank, saved) {
       const previous = rounds[key];
       if (!previous || previous.submitted) {
         if (!validNumber(count) || count > group.items.length) return false;
-        const ids = new Set(shuffle(group.items.map(question => question.id)).slice(0, count));
-        const items = group.items.filter(question => ids.has(question.id));
+        const items = sampleItems(group.items, count);
         const order = shuffleOrder ? shuffledOrder(items, previous?.order || []) : [];
         rounds[key] = round((previous?.number || 0) + 1, order, items.map(question => question.id));
       }
@@ -2124,8 +2131,8 @@ function recordSummary(record) {
   return time + " · 共 " + record.questionIds.length + " 题 · 已作答 " + record.answered + order;
 }
 
-function launchSet(ids, name, shuffle) {
-  if (practice.startSet(ids, name, shuffle)) {
+function launchSet(ids, name, shuffle, count) {
+  if (practice.startSet(ids, name, shuffle, count)) {
     historyView = null;
     rememberGroup(practice.current().group);
     persist();
@@ -2140,21 +2147,42 @@ function reviewPanel(panel) {
   const summary = element("div", "review-summary");
   summary.append(heroStat(counts.total, "待复习"), heroStat(counts.wrong, "做错"),
     heroStat(counts.unsure, "不熟"), heroStat(mastered, "已掌握"));
+  const filterRow = element("div", "study-actions");
   const filters = element("div", "study-actions review-switches");
+  filters.setAttribute("role", "group");
+  filters.setAttribute("aria-label", "掌握状态筛选");
+  const typeLabel = element("label", "study-actions review-type-filter", "题型");
+  const typeSelect = element("select", "review-type-select");
+  const allTypes = element("option", "", "全部题型");
+  allTypes.value = "";
+  typeSelect.append(allTypes);
+  const availableTypes = new Set(all.map(q => q.type));
+  for (const { name } of practice.list("type")) {
+    if (!availableTypes.has(name)) continue;
+    const option = element("option", "", name);
+    option.value = name;
+    typeSelect.append(option);
+  }
+  typeLabel.append(typeSelect);
+  filterRow.append(filters, typeLabel);
   const actions = element("div", "study-actions");
   const list = element("div", "pending-list");
-  const choices = [["all","全部待复习"], ["wrong","只看做错"], ["unsure","只看不熟"]];
-  function refresh(selection) {
-    const items = all.filter(q => selection === "all" || practice.grade(q.id) === selection);
+  const choices = [["all", "全部待复习"], ["wrong", "只看做错"], ["unsure", "只看不熟"]];
+  let selection = "all";
+  function refresh() {
+    const type = typeSelect.value;
+    const items = all.filter(q => (!type || q.type === type)
+      && (selection === "all" || practice.grade(q.id) === selection));
     for (const control of filters.children) control.setAttribute("aria-pressed", String(control.dataset.choice === selection));
     actions.replaceChildren();
     list.replaceChildren();
     if (!items.length) {
-      list.append(element("p","history-empty",all.length ? "此分类暂无题目。" : "交卷后标记为做错或不熟的题会出现在这里。"));
+      list.append(element("p", "history-empty", all.length ? "当前筛选下暂无题目。" : "交卷后标记为做错或不熟的题会出现在这里。"));
       return;
     }
     const ids = items.map(q => q.id);
-    const name = selection === "all" ? "待复习" : gradeLabels[selection] + "题";
+    const baseName = selection === "all" ? "待复习" : gradeLabels[selection] + "题";
+    const name = type ? baseName + " · " + type : baseName;
     actions.append(button("primary", "练当前 " + items.length + " 题", () => launchSet(ids, name, false)));
     if (items.length > 1) actions.append(button("study-action", "乱序练", () => launchSet(ids, name, true)));
     for (const q of items) {
@@ -2162,20 +2190,24 @@ function reviewPanel(panel) {
       const info = element("div", "pending-info");
       const prompt = element("div", "prompt");
       prompt.innerHTML = q.promptHtml;
-      info.append(prompt, element("p","run-meta",q.type + " · " + topicNames.get(q.topic) + " · 第 " + q.number + " 题 · " + questionSources[q.id]));
+      info.append(prompt, element("p", "run-meta", q.type + " · " + topicNames.get(q.topic) + " · 第 " + q.number + " 题 · " + questionSources[q.id]));
       const grade = practice.grade(q.id);
-      row.append(info, element("span","record-state " + grade, gradeLabels[grade]));
+      row.append(info, element("span", "record-state " + grade, gradeLabels[grade]));
       list.append(row);
     }
   }
-  for (const [id,label] of choices) {
-    const control = button("filter-button",label,()=>refresh(id));
+  for (const [id, label] of choices) {
+    const control = button("filter-button", label, () => {
+      selection = id;
+      refresh();
+    });
     control.dataset.choice = id;
     filters.append(control);
   }
-  const title = element("div","review-heading");
-  title.append(element("h2","","待复习题目"),actions);
-  panel.append(element("h2","panel-title","待复习题库"),summary);
+  typeSelect.addEventListener("change", refresh);
+  const title = element("div", "review-heading");
+  title.append(element("h2", "", "待复习题目"), actions);
+  panel.append(element("h2", "panel-title", "待复习题库"), summary);
   for (const draft of practice.drafts().filter(item => item.key === "review:weak" || item.key.startsWith("set:"))) {
     panel.append(button("study-action resume-pending", "继续练习 · " + draft.name + "（已答 " + draft.answered + "/" + draft.questionIds.length + "）", () => {
       practice.open(draft.key);
@@ -2183,8 +2215,8 @@ function reviewPanel(panel) {
       reframe();
     }));
   }
-  panel.append(title,filters,list,storageWarning());
-  refresh("all");
+  panel.append(title, filterRow, list, storageWarning());
+  refresh();
 }
 
 function confirmRecordRemoval(record, afterRemove) {
@@ -2386,6 +2418,40 @@ function leaveHistory() {
   mount.querySelector(".history-entry")?.focus({ preventScroll: true });
 }
 
+function showRecordRetry(record, items) {
+  const { dialog, body } = studyDialog("选择重练方式", "confirm-study-dialog", "取消");
+  const repeat = button("primary history-repeat-button", "本次重复练", () => launchSet(record.questionIds, record.name, false));
+  const form = element("form", "sample-form");
+  const type = element("select", "sample-type");
+  const typePicker = element("label", "sample-quantity", "题型");
+  typePicker.append(type);
+  const all = element("option", "", "全部题型");
+  all.value = "";
+  type.append(all);
+  for (const value of new Set(items.map(item => item.type))) {
+    const option = element("option", "", value);
+    option.value = value;
+    type.append(option);
+  }
+  const { count, quantity } = sampleQuantity(items.length, items.length);
+  let available = items;
+  type.addEventListener("change", () => {
+    available = type.value ? items.filter(item => item.type === type.value) : items;
+    count.max = String(available.length);
+    count.value = count.max;
+  });
+  const sample = element("button", "primary", "打乱顺序抽题练");
+  sample.type = "submit";
+  form.append(typePicker, quantity, sample);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const name = "记录抽题 · " + (type.value || "全部题型");
+    launchSet(available.map(item => item.id), name, true, count.valueAsNumber);
+  });
+  body.append(element("p", "run-meta", record.name), repeat, form);
+  dialog.showModal();
+}
+
 function showHistoryPage(current) {
   const records = practice.history();
   const selected = records.find(record => record.id === historyView.recordId);
@@ -2410,6 +2476,10 @@ function showHistoryPage(current) {
       button("study-action", "返回记录列表", () => changeRecord()),
       button("study-action danger-action", "删除本次练习记录", () => confirmRecordRemoval(selected, changeRecord)),
     );
+    const items = selected.questionIds.map(id => questionById.get(id)).filter(Boolean);
+    if (items.length) {
+      headerActions.append(chapterButton(items), button("study-action", "重练", () => showRecordRetry(selected, items)));
+    }
     header.append(element("p", "run-meta", recordSummary(selected)));
     const grid = element("div", "run-grid");
     const { navigator, stat, progress, details, links } = answerCard("答题卡", selected.questionIds.length);
@@ -2427,7 +2497,11 @@ function showHistoryPage(current) {
       const head = element("div", "question-head");
       const topic = question ? topicNames.get(question.topic) : "已移出题库";
       head.append(element("h2", "", "第 " + (index + 1) + " 题 · " + topic));
-      if (question) head.append(questionSource(question));
+      if (question) {
+        const guide = chapterButton([question], question.topic);
+        guide.classList.add("question-guide");
+        head.append(guide, questionSource(question));
+      }
       card.append(head);
       if (question) {
         const prompt = element("div", "prompt");
@@ -2458,6 +2532,8 @@ function showHistoryPage(current) {
     title.append(element("span", "record-state", record.draft ? "进行中" : "已交卷"));
     info.append(title, element("p", "run-meta", recordSummary(record)));
     const controls = element("div", "study-actions");
+    const items = record.questionIds.map(id => questionById.get(id)).filter(Boolean);
+    if (items.length) controls.append(chapterButton(items));
     if (record.draft) {
       controls.append(button("primary", "继续作答", () => {
         if (!practice.open(record.key)) return;
@@ -2468,16 +2544,7 @@ function showHistoryPage(current) {
       }));
     } else {
       controls.append(button("primary", "查看答案", () => changeRecord(record.id)));
-      if (record.questionIds.some(id => questionById.has(id))) {
-        controls.append(button("study-action", "重练", () => {
-          const options = studyDialog("选择重练顺序", "confirm-study-dialog", "取消");
-          const actions = element("div", "study-actions");
-          actions.append(button("study-action", "按原顺序重练", () => launchSet(record.questionIds, record.name, false)),
-            button("study-action", "打乱顺序重练", () => launchSet(record.questionIds, record.name, true)));
-          options.body.append(element("p", "", record.name), actions);
-          options.dialog.showModal();
-        }));
-      }
+      if (items.length) controls.append(button("study-action", "重练", () => showRecordRetry(record, items)));
     }
     const remove = button("study-action danger-action", "删除", () => confirmRecordRemoval(record, changeRecord));
     remove.setAttribute("aria-label", "删除记录：" + record.name + " 第 " + record.number + " 轮");
@@ -2485,6 +2552,19 @@ function showHistoryPage(current) {
     card.append(info, controls);
     body.append(card);
   }
+}
+
+function sampleQuantity(total, initial = Math.min(10, total)) {
+  const count = element("input", "sample-count");
+  count.type = "number";
+  count.min = "1";
+  count.max = String(total);
+  count.step = "1";
+  count.required = true;
+  count.value = String(initial);
+  const quantity = element("label", "sample-quantity", "抽题数量");
+  quantity.append(count);
+  return { count, quantity };
 }
 
 function sampleControls(group) {
@@ -2501,15 +2581,7 @@ function sampleControls(group) {
     }));
     return form;
   }
-  const count = element("input", "sample-count");
-  count.type = "number";
-  count.min = "1";
-  count.max = String(group.items.length);
-  count.step = "1";
-  count.required = true;
-  count.value = String(Math.min(10, group.items.length));
-  const quantity = element("label", "sample-quantity", "抽题数量");
-  quantity.append(count);
+  const { count, quantity } = sampleQuantity(group.items.length);
   const shuffle = element("input");
   shuffle.type = "checkbox";
   shuffle.checked = true;
